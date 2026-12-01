@@ -482,7 +482,7 @@ function viewHome(){
     <div class="search"><input id="q" type="search" placeholder="${filt.mode==="w"?"外国人名・フリガナ・企業名で検索":"企業名・店舗・外国人名で検索"}" value="${esc(filt.q)}" autocomplete="off"></div>
     ${(()=>{ const FL=[["entry","入国フォロー"+(entryList().length?` ${entryList().length}`:"")],["follow","対応中"+(nFollow?` ${nFollow}`:"")],["due","対応期限7日以内"+(nDue?` ${nDue}`:"")],["active","在職者あり"],["work","在職"],["pre",filt.mode==="w"?"入国前":"入国前あり"],["expired","期限切れ"],["warn","90日以内"],["warn30","30日以内"],["apply","申請中"],["pending","退職予定"],["retired",filt.mode==="w"?"退職":"退職者あり"],["mine","メインが自分"],["nomain","メイン未設定"]].filter(([k])=>HOME_FLAGS[filt.mode==="w"?"w":"c"].includes(k)).sort((a,b)=>{ const o=HOME_FLAGS[filt.mode==="w"?"w":"c"]; return o.indexOf(a[0])-o.indexOf(b[0]); });
       const chip=([k,l])=>`<button class="chip ${filt.flags.includes(k)?"on":""}" data-flag="${k}">${l}</button>`; const pick=ks=>FL.filter(x=>ks.includes(x[0])).map(chip).join("");
-      const GR=[["g1","対応",pick(["entry","follow","due"]),"選んだものを「すべて満たす」"],["g2","在留期限",pick(["expired","warn30","warn","apply"]),"選んだものを「すべて満たす」"],["g3","在職・退職",pick(["active","work","pre","pending","retired"]),filt.mode==="w"?"「在職・入国前・退職」は、選んだものの「どれか」":"選んだものを「すべて満たす」"],["g4","担当",pick(["mine","nomain"]),"選んだものを「すべて満たす」"],["g5","地域",prefs.map(p=>`<button class="chip pref ${filt.prefs.includes(p)?"on":""}" data-pref="${esc(p)}">${esc(p)}</button>`).join(""),"選んだ都道府県の「どれか」"]].filter(g=>g[2]);
+      const GR=[["g1","対応",pick(["entry","follow","due"]),"選んだものを「すべて満たす」"],["g2","在留期限",pick(["expired","warn30","warn","apply"]),"選んだものを「すべて満たす」"],["g3","在職・退職",pick(["active","work","pre","pending","retired"]),filt.mode==="w"?"「在職・入国前・退職」は、選んだものの「どれか」":"選んだものを「すべて満たす」"],["g4","担当",pick(["mine","nomain"]),"選んだものを「すべて満たす」"],["g5","地域",prefs.map(p=>`<button class="chip pref ${filt.prefs.includes(p)?"on":""}" data-pref="${esc(p)}">${esc(p)}</button>`).join(""),"選んだ都道府県の「どれか」"],["g6","アポ・営業",salesChips(),"営業どうし・アポどうしは「どれか」。営業とアポの両方を選ぶと「両方に当てはまる」"]].filter(g=>g[2]);
       return `<div class="gbar" id="gbar"><button class="chip ${!filt.flags.length&&!filt.prefs.length?"on":""}" data-clear="1">すべて</button>${GR.map(g=>`<button type="button" class="grp" data-grp="${g[0]}">${g[1]}<b></b><i>▾</i></button>`).join("")}</div>${GR.map(g=>`<div class="gpanel" data-gp="${g[0]}" hidden>${g[2]}<div class="gh">複数選べます（${g[3]}）</div></div>`).join("")}<div class="gsel" id="gsel"></div>`; })()}
     <div class="rbar"><div class="cnt" id="cnt"></div><div class="hmode"><button type="button" data-mode="c" class="${filt.mode!=="w"?"on":""}">企業別</button><button type="button" data-mode="w" class="${filt.mode==="w"?"on":""}">個人別</button></div></div>
     <div class="list" id="list"></div>
@@ -493,7 +493,7 @@ function viewHome(){
   qi.addEventListener("compositionstart", ()=>{ composing=true; });
   qi.addEventListener("compositionend", e=>{ composing=false; filt.q=e.target.value; homeList(); });
   qi.addEventListener("input", e=>{ if(composing) return; filt.q=e.target.value; homeList(); });
-  document.querySelectorAll(".hmode [data-mode]").forEach(b=>b.addEventListener("click", ()=>{ const m=b.dataset.mode; if(m===filt.mode) return; filt.mode=m; filt.flags=filt.flags.filter(k=>HOME_FLAGS[m].includes(k)); try{ localStorage.setItem("linola.homemode", m); }catch(e){}
+  document.querySelectorAll(".hmode [data-mode]").forEach(b=>b.addEventListener("click", ()=>{ const m=b.dataset.mode; if(m===filt.mode) return; filt.mode=m; filt.flags=filt.flags.filter(k=>HOME_FLAGS[m].includes(k) || k.indexOf("apo:")===0 || k.indexOf("eig:")===0); try{ localStorage.setItem("linola.homemode", m); }catch(e){}
     const y=window.scrollY; render(); window.scrollTo(0,y); const ch=document.querySelector(".chips"), on=document.querySelector(".chips .chip.on:not([data-clear])"); if(ch&&on) ch.scrollLeft=Math.max(0, on.offsetLeft-ch.offsetLeft-40); }));
   $("#reload").addEventListener("click", async e=>{ e.preventDefault(); toast("参照元を再読み込み中…"); try{ await call("refreshReference"); }catch(_){} load(true); });
   wire();
@@ -507,6 +507,12 @@ function homeGrpSync(){
   const g=document.getElementById("gsel"); if(g) g.textContent = sel.length? "選択中："+sel.join("・") : "";
 }
 document.addEventListener("click", e=>{ const b=e.target.closest && e.target.closest("[data-grp]"); if(!b) return; homeGrp = homeGrp===b.dataset.grp? "" : b.dataset.grp; homeGrpSync(); });
+// 直販顧客管理の「アポ」「営業」（サーバーが会社・見込み客に付けた c.apo / c.eig）
+const salesKv = c => ((c.eig&&c.eig.length)? kv("営業", c.eig.join("、")) : "") + ((c.apo&&c.apo.length)? kv("アポ", c.apo.join("、")) : "");
+const salesOk = c => { const pick=p=>filt.flags.filter(k=>k.indexOf(p)===0).map(k=>k.slice(p.length)); const A=pick("apo:"), E=pick("eig:"); return (!A.length || (c.apo||[]).some(n=>A.includes(n))) && (!E.length || (c.eig||[]).some(n=>E.includes(n))); };
+function salesChips(){ const cnt={apo:{},eig:{}}; Object.values(S.companies).forEach(c=>{ (c.apo||[]).forEach(n=>{ cnt.apo[n]=(cnt.apo[n]||0)+1; }); (c.eig||[]).forEach(n=>{ cnt.eig[n]=(cnt.eig[n]||0)+1; }); });
+  const mk=(t,l)=>Object.keys(cnt[t]).sort((a,b)=>cnt[t][b]-cnt[t][a] || a.localeCompare(b,"ja")).map(n=>{ const k=t+":"+n; return `<button class="chip ${filt.flags.includes(k)?"on":""}" data-flag="${esc(k)}">${esc(l+"："+n+" "+cnt[t][n])}</button>`; }).join("");
+  return mk("eig","営業")+mk("apo","アポ"); }
 function homeList(){ homeGrpSync();
   const el=$("#list"); if(!el) return;
   if(filt.mode==="w") return homeListW(el);
@@ -515,6 +521,7 @@ function homeList(){ homeGrpSync();
   const has=k=>filt.flags.includes(k); const fmap={};
   let rows = all.filter(c=>{
     if(filt.prefs.length && !filt.prefs.includes(c.pref)) return false;
+    if(!salesOk(c)) return false;
     const ws=workersOf(c.id); const fs=followOf(c); fmap[c.id]=fs;
     if(has("follow") && !fs) return false;
     if(has("mine") && !(staff && c.main===staff)) return false;
@@ -547,6 +554,7 @@ function homeListW(el){
   let rows=Object.values(S.workers).filter(w=>{ if(w.moved) return false; const c=S.companies[w.cid]||{}; const s=wState(w); const live=s!=="retired"; const n=exDays(w);
     if(st.length ? !st.includes(s) : (!live && !q)) return false;
     if(filt.prefs.length && !filt.prefs.includes(c.pref)) return false;
+    if(!salesOk(c)) return false;
     if(has("expired") && !(live && n!==null && n<0)) return false;
     if(has("warn") && !(live && n!==null && n>=0 && n<=90)) return false;
     if(has("warn30") && !(live && n!==null && n>=0 && n<=30)) return false;
@@ -643,7 +651,7 @@ function viewCompany(id){
     ${flagSection("company", c)}
     ${lineSection("company", c)}
     <section class="sec"><div class="sec-h"><h2>企業情報${c.src==="ref"?"（Linola表より・参照のみ）":""}</h2></div><div class="card">
-      ${c.alt&&c.alt.length?kv("まとめた別名",c.alt.join("\n")):""}${mkFrom(id)}${kv("受入店舗",c.store)}${kv("代表者",c.rep)}${kv("担当者",c.contact)}${kv("連絡先",c.tel,true)}${kv("メール",c.email,true)}${kv("勤務地",c.workplace)}${kv("支援費(税込)",c.fee,true)}${kv("補足メモ",c.memo)}
+      ${c.alt&&c.alt.length?kv("まとめた別名",c.alt.join("\n")):""}${mkFrom(id)}${salesKv(c)}${kv("受入店舗",c.store)}${kv("代表者",c.rep)}${kv("担当者",c.contact)}${kv("連絡先",c.tel,true)}${kv("メール",c.email,true)}${kv("勤務地",c.workplace)}${kv("支援費(税込)",c.fee,true)}${kv("補足メモ",c.memo)}
     </div></section>
     <section class="sec"><div class="sec-h"><h2>所属の外国人</h2><button class="act" data-go="#/newworker/${encodeURIComponent(id)}">＋ 追加</button></div>
       <div class="list">${act.map(wrow).join("") || `<div class="empty">在職中の人はいません</div>`}
@@ -951,7 +959,7 @@ function viewMikomi(id){
         <div class="btns"><button class="btn primary" type="submit">この会社につなぐ</button><button class="btn ghost" type="button" id="mkLx">やめる</button></div></form>
     </div>
     ${tts.length?`<section class="sec" id="mkTtSec"><div class="sec-h"><h2>履歴がまだの予定 (${tts.length})</h2></div><div class="card">${tts.map(x=>`<div class="lrow"><span class="nm wrap"><span class="pill tt">${esc(x.mark)}</span> 予定の日：${esc(ttDay(x.date))}<br><span class="lk">下の対応履歴に、この日からあとの日付で${mkRule(x.mark)}を入れると消えます</span></span></div>`).join("")}</div></section>`:""}
-    <section class="sec"><div class="sec-h"><h2>会社の情報</h2></div><div class="card">${kv("担当者",p.contact)}${kv("連絡先",p.tel,true)}${kv("メモ",p.memo)}${kv("登録した人",[p.staff,String(p.at||"").slice(0,10)].filter(Boolean).join(" "))}</div></section>
+    <section class="sec"><div class="sec-h"><h2>会社の情報</h2></div><div class="card">${salesKv(p)}${kv("担当者",p.contact)}${kv("連絡先",p.tel,true)}${kv("メモ",p.memo)}${kv("登録した人",[p.staff,String(p.at||"").slice(0,10)].filter(Boolean).join(" "))}</div></section>
     ${logSection("company", l=>l.cid===id, p)}`;
   wire(); wireLogs({type:"company", cid:id, cname:p.name, wid:"", wname:"", mk:1}, p);
   $("#mkEdit").addEventListener("click", ()=>viewMikomiForm(p));
