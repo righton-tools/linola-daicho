@@ -579,6 +579,10 @@ function wire(){
 }
 
 function kv(k,v,mono){ return `<div class="kv"><div class="k">${esc(k)}</div><div class="v ${mono?"mono":""}">${esc(v)}</div></div>`; }
+// 年齢：生年月日から今日の年齢を出す（表の「年齢」は古いことがあるので、生年月日が読めない時だけ使う）
+function ageOf(w){ const p=String(w.birth||"").split("-").join("/").split("/").map(x=>parseInt(x,10)); if(p.length===3 && p[0]>1900 && p[1]>=1 && p[1]<=12 && p[2]>=1 && p[2]<=31){ const t=new Date(); let a=t.getFullYear()-p[0]; if(t.getMonth()+1<p[1] || (t.getMonth()+1===p[1] && t.getDate()<p[2])) a--; if(a>=0 && a<120) return String(a); } return String(w.age||"").split("歳").join("").trim(); }
+// 住所から地図をひらく（訪問用）。住所が空ならボタンは出さない
+function mapBtn(a){ const t=String(a||"").trim(); return t? `<a class="btn" id="mapBtn" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t)}" target="_blank" rel="noopener">📍 地図でひらく</a>` : ""; }
 function telBtn(t){ const n=String(t||"").match(/0\d[\d\-]{7,12}/); return n? `<a class="btn tel" href="tel:${n[0].replace(/-/g,"")}">📞 ${esc(n[0])}</a>`:""; }
 
 function logSection(scope, pred, rec){
@@ -628,7 +632,7 @@ function viewCompany(id){
   const c=S.companies[id]; if(!c){ $("#main").innerHTML=`<div class="empty">企業が見つかりません</div>`; return; }
   $("#title").innerHTML=`<span class="brand">受入企業</span>${esc(c.name)}`;
   const ws=workersOf(id); const act=ws.filter(isWork), pre=ws.filter(isPre), ret=ws.filter(w=>w.retired);
-  const wrow = w => `<button class="row" data-go="#/w/${encodeURIComponent(w.id)}"><div class="body"><div class="t"><span class="nm">${esc(w.name)}</span>${followPill(w.follow)}${flagPill("worker",w.id)}${entryPill(w)}${expiryPill(w)}</div><div class="s">${esc([w.kana,w.nationality,w.jp].filter(Boolean).join(" · "))}${w.entry?" · 入国 "+esc(w.entry):""}</div></div><div class="n">›</div></button>`;
+  const wrow = w => `<button class="row" data-go="#/w/${encodeURIComponent(w.id)}"><div class="body"><div class="t"><span class="nm">${esc(w.name)}</span>${followPill(w.follow)}${flagPill("worker",w.id)}${entryPill(w)}${expiryPill(w)}</div><div class="s">${esc([w.kana,w.nationality,ageOf(w)?ageOf(w)+"歳":"",w.jp].filter(Boolean).join(" · "))}${w.entry?" · 入国 "+esc(w.entry):""}</div></div><div class="n">›</div></button>`;
   $("#main").innerHTML = `
     <div class="hero"><h2>${esc(c.name)}</h2><div class="sub">${esc([c.pref,c.city].filter(Boolean).join(" "))}${c.field?" · "+esc(c.field):""}${c.category?" · "+esc(c.category):""}</div>
       <div class="pills">${followPill(c.follow)}<span class="pill acc">在職 ${act.length}名</span>${pre.length?`<span class="pill pre">入国前 ${pre.length}名</span>`:""}${ret.length?`<span class="pill ret">退職 ${ret.length}名</span>`:""}${c.fee?`<span class="pill ok">支援費 ${esc(c.fee)}</span>`:""}</div>
@@ -1032,9 +1036,9 @@ function viewWorker(id){
   $("#title").innerHTML=`<span class="brand">${esc(c.name)}</span>${esc(w.name)}`;
   const n=exDays(w);
   $("#main").innerHTML=`
-    <div class="hero"><div class="wphoto" id="wphoto"></div><h2>${esc(w.name)}</h2><div class="sub">${esc([w.kana,w.nationality,w.gender,w.age?w.age+"歳":""].filter(Boolean).join(" · "))}</div>
+    <div class="hero"><div class="wphoto" id="wphoto"></div><h2>${esc(w.name)}</h2><div class="sub">${esc([w.kana,w.nationality,w.gender,ageOf(w)?ageOf(w)+"歳":""].filter(Boolean).join(" · "))}</div>
       <div class="pills">${followPill(w.follow)}${entryPill(w)}${w.prevCid?`<span class="pill acc">転職（前：${esc((S.companies[w.prevCid]||{}).name||"")}）</span>`:""}${w.retired?`<span class="pill ret">退職${w.retireDate?" "+esc(w.retireDate):""}</span>`:w.pending?`<span class="pill warn">退職予定${w.retireDate?" "+esc(w.retireDate):""}</span>`:(isPre(w)?`<span class="pill pre">入国前</span>`:`<span class="pill ok">在職中</span>`)}${w.jp?`<span class="pill acc">${esc(w.jp)}</span>`:""}${applying(w)&&!w.retired?'<span class="pill acc">申請中</span>':""}${n!==null&&!w.retired?(n<0?`<span class="pill crit">在留期限切れ</span>`:n<=90?`<span class="pill warn">在留期限まで${n}日</span>`:w.expiryUpdated?`<span class="pill ok">期限更新済（こちら入力）</span>`:""):""}</div>
-      <div class="btns">${telBtn(w.tel)}<button class="btn" id="editW">${w.src==="own"?"情報を編集":"補足メモ・状態"}</button><button class="btn" data-go="#/c/${encodeURIComponent(w.cid)}">企業ページへ</button></div>
+      <div class="btns">${telBtn(w.tel)}${mapBtn(w.address)}<button class="btn" id="editW">${w.src==="own"?"情報を編集":"補足メモ・状態"}</button><button class="btn" data-go="#/c/${encodeURIComponent(w.cid)}">企業ページへ</button></div>
     </div>
     ${(()=>{ const f=entryFollow(w); return f&&!f.done? `<div class="banner ef">🛬 入国から${f.days}日。<b>${esc(f.label)}</b>の声かけ時期です。不安や困りごとを聞いて、対応履歴を追加すると通知が消えます。</div>` : ""; })()}
     ${flagSection("worker", w)}
