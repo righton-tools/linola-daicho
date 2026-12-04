@@ -529,23 +529,38 @@ function vcfText(ws){ const L=String.fromCharCode(13,10); return ws.map(w=>{ con
   if(String(w.address||"").trim()) r.push("ADR;TYPE=HOME:;;"+vcfEsc(w.address)+";;;;"); r.push("NOTE:"+vcfEsc("Linola支援"+(w.nationality? " "+w.nationality : ""))); r.push("END:VCARD"); return r.join(L); }).join(L)+L; }
 function vcfSave(txt, share){ const name="Linola-contacts.vcf"; try{ const f=new File([txt], name, {type:"text/vcard"}); if(share && navigator.canShare && navigator.canShare({files:[f]})){ navigator.share({files:[f]}).catch(()=>{}); return; } }catch(e){}
   const u=URL.createObjectURL(new Blob([txt],{type:"text/vcard"})); const a=document.createElement("a"); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u), 60000); }
+let vcfOff={};   // チェックを外した人（＝もう電話帳にある人）。画面を開いている間だけ覚える
 function viewVcf(){ $("#title").innerHTML=`<span class="brand">台帳の手入れ</span>電話帳に入れる`;
-  const P=vcfPick(); const n=P.todo.length; const ids=P.todo.map(w=>w.id);
+  const P=vcfPick(); const sel=()=>P.todo.filter(w=>!vcfOff[w.id]), off=()=>P.todo.filter(w=>vcfOff[w.id]); let last=[];
+  const gs=[]; P.todo.forEach(w=>{ let g=gs[gs.length-1]; if(!g || g.cid!==w.cid){ g={cid:w.cid, name:String((S.companies[w.cid]||{}).name||"（会社なし）"), ws:[]}; gs.push(g); } g.ws.push(w); });
+  const LB="display:flex;align-items:center;gap:10px;padding:9px 0;cursor:pointer", CB="width:20px;height:20px;flex:none";
   $("#main").innerHTML=`
-    <div class="banner info">在職中の人を、このスマホの電話帳（連絡先）にまとめて入れます。入れた人はこの端末が覚えるので、次からは「まだ入れていない人」だけが出ます。入るのは 名前（会社名）・電話・住所 だけです。</div>
-    <div class="card">${kv("在職中", P.live+"人")}${kv("電話番号あり", P.tel+"人")}${kv("この端末で登録ずみ", P.done+"人")}${kv("今回入れる人", n+"人")}</div>
-    ${n? `<div class="card"><button class="btn primary" id="vcfGo">📇 ${n}人を電話帳に入れる</button> <button class="btn" id="vcfFile">ファイルで保存</button>
-      <div style="margin-top:8px;font-size:12.5px;color:var(--muted)">iPhone：出てきた画面で「連絡先」→「${n}件の連絡先すべてを追加」。うまく出ない時は「ファイルで保存」→「ファイル」アプリで開く。</div>
-      <div id="vcfAsk" hidden style="margin-top:12px"><b>電話帳に入りましたか？</b><div style="margin-top:8px"><button class="btn primary" id="vcfYes">入った（${n}人を登録ずみにする）</button> <button class="btn" id="vcfNo">まだ・やり直す</button></div></div></div>
-      <section class="sec"><div class="sec-h"><h2>今回入れる人</h2></div><div class="card">${P.todo.map(w=>`<div class="kv"><span>${esc(w.name)}</span><span>${esc(String((S.companies[w.cid]||{}).name||""))}</span></div>`).join("")}</div></section>`
+    <div class="banner info">在職中の人を、このスマホの電話帳（連絡先）にまとめて入れます。入れた人はこの端末が覚えるので、次からは「まだ入れていない人」だけが出ます。入るのは 名前（会社名）・電話・住所 だけです。<br><b>もう電話帳に入っている人は、下の一覧でチェックを外してください</b>（二重に入るのを防げます）。</div>
+    <div class="card">${kv("在職中", P.live+"人")}${kv("電話番号あり", P.tel+"人")}${kv("この端末で登録ずみ", P.done+"人")}${kv("まだ入れていない人", P.todo.length+"人")}</div>
+    ${P.todo.length? `<div class="card"><button class="btn primary" id="vcfGo"></button> <button class="btn" id="vcfFile">ファイルで保存</button>
+      <div style="margin-top:8px;font-size:12.5px;color:var(--muted)">iPhone：出てきた画面で「連絡先」→「すべての連絡先を追加」。うまく出ない時は「ファイルで保存」→「ファイル」アプリで開く。</div>
+      <div id="vcfAsk" hidden style="margin-top:12px"><b>電話帳に入りましたか？</b><div style="margin-top:8px"><button class="btn primary" id="vcfYes"></button> <button class="btn" id="vcfNo">まだ・やり直す</button></div></div></div>
+      <div class="card" id="vcfOffBox" hidden><div style="font-size:13px;margin-bottom:8px">チェックを外した人は、もう電話帳にある人ですか？ 登録ずみにすると、次から出なくなります。</div><button class="btn" id="vcfOffDone"></button></div>
+      <section class="sec"><div class="sec-h"><h2>入れる人を選ぶ</h2></div><div style="margin:0 0 8px"><button class="btn" id="vcfAll">全部えらぶ</button> <button class="btn" id="vcfNone">全部はずす</button></div>
+      <div id="vcfList">${gs.map(g=>`<div class="card" style="padding-top:4px;padding-bottom:4px"><label style="${LB};font-weight:600;border-bottom:1px solid var(--line)"><input type="checkbox" style="${CB}" data-vc="${esc(g.cid)}"><span style="flex:1;min-width:0">${esc(g.name)}</span><span style="font-size:12px;color:var(--muted);font-weight:400">${g.ws.length}人</span></label>${g.ws.map(w=>`<label style="${LB};padding-left:14px"><input type="checkbox" style="${CB}" data-vw="${esc(w.id)}"><span style="flex:1;min-width:0">${esc(w.name)}</span></label>`).join("")}</div>`).join("")}</div></section>`
       : `<div class="empty">新しく入れる人はいません。</div>`}
     ${P.done? `<div class="empty" style="font-size:12px"><a href="#" id="vcfReset">登録ずみの記録を消して、最初からやり直す</a><span id="vcfReset2" hidden> … 全員がもう一度出ます（電話帳の中身は消えません）。<a href="#" id="vcfResetGo">記録を消す</a></span></div>` : ""}`;
-  const out=share=>{ vcfSave(vcfText(P.todo), share); const a=$("#vcfAsk"); if(a) a.hidden=false; };
-  if($("#vcfGo")) $("#vcfGo").addEventListener("click", ()=>out(true)); if($("#vcfFile")) $("#vcfFile").addEventListener("click", ()=>out(false));
-  if($("#vcfYes")) $("#vcfYes").addEventListener("click", ()=>{ const d=vcfDone(); ids.forEach(i=>{ if(!d.includes(i)) d.push(i); }); try{ localStorage.setItem(VCF_KEY, JSON.stringify(d)); }catch(e){} toast(n+"人を登録ずみにしました"); viewVcf(); });
-  if($("#vcfNo")) $("#vcfNo").addEventListener("click", ()=>{ $("#vcfAsk").hidden=true; });
+  const mark=ids=>{ const d=vcfDone(); ids.forEach(i=>{ if(!d.includes(i)) d.push(i); delete vcfOff[i]; }); try{ localStorage.setItem(VCF_KEY, JSON.stringify(d)); }catch(e){} };
+  const sync=()=>{ if(!$("#vcfGo")) return; const n=sel().length, m=off().length; $("#vcfGo").textContent="📇 "+n+"人を電話帳に入れる"; $("#vcfGo").disabled=!n; $("#vcfFile").disabled=!n; $("#vcfOffBox").hidden=!m; $("#vcfOffDone").textContent="外した"+m+"人を登録ずみにする";
+    document.querySelectorAll("#vcfList [data-vw]").forEach(c=>{ c.checked=!vcfOff[c.dataset.vw]; });
+    gs.forEach((g,i)=>{ const c=document.querySelectorAll("#vcfList [data-vc]")[i]; const k=g.ws.filter(w=>!vcfOff[w.id]).length; c.checked=k===g.ws.length; c.indeterminate=k>0 && k<g.ws.length; }); };
+  const touch=()=>{ $("#vcfAsk").hidden=true; sync(); };
+  const out=share=>{ const ws=sel(); if(!ws.length) return; last=ws.map(w=>w.id); vcfSave(vcfText(ws), share); $("#vcfYes").textContent="入った（"+last.length+"人を登録ずみにする）"; $("#vcfAsk").hidden=false; };
+  if($("#vcfGo")){ sync();
+    $("#vcfGo").addEventListener("click", ()=>out(true)); $("#vcfFile").addEventListener("click", ()=>out(false));
+    $("#vcfYes").addEventListener("click", ()=>{ mark(last); toast(last.length+"人を登録ずみにしました"); viewVcf(); });
+    $("#vcfNo").addEventListener("click", ()=>{ $("#vcfAsk").hidden=true; });
+    $("#vcfOffDone").addEventListener("click", ()=>{ const ids=off().map(w=>w.id); mark(ids); toast(ids.length+"人を登録ずみにしました"); viewVcf(); });
+    $("#vcfAll").addEventListener("click", ()=>{ vcfOff={}; touch(); }); $("#vcfNone").addEventListener("click", ()=>{ P.todo.forEach(w=>{ vcfOff[w.id]=1; }); touch(); });
+    $("#vcfList").addEventListener("change", e=>{ const t=e.target; if(t.dataset.vw){ if(t.checked) delete vcfOff[t.dataset.vw]; else vcfOff[t.dataset.vw]=1; }
+      else if(t.dataset.vc!==undefined){ const g=gs[[...document.querySelectorAll("#vcfList [data-vc]")].indexOf(t)]; g.ws.forEach(w=>{ if(t.checked) delete vcfOff[w.id]; else vcfOff[w.id]=1; }); } touch(); }); }
   if($("#vcfReset")) $("#vcfReset").addEventListener("click", e=>{ e.preventDefault(); $("#vcfReset2").hidden=false; });
-  if($("#vcfResetGo")) $("#vcfResetGo").addEventListener("click", e=>{ e.preventDefault(); try{ localStorage.removeItem(VCF_KEY); }catch(e2){} viewVcf(); });
+  if($("#vcfResetGo")) $("#vcfResetGo").addEventListener("click", e=>{ e.preventDefault(); try{ localStorage.removeItem(VCF_KEY); }catch(e2){} vcfOff={}; viewVcf(); });
 }
 function homeList(){ homeGrpSync();
   const el=$("#list"); if(!el) return;
