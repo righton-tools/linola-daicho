@@ -684,7 +684,7 @@ function wireLogs(base, rec){
   });
   // 履歴の編集：その場で 日付・種別・内容 を直す（入力者はそのまま。直した記録はサーバーの「変更記録」に残る）
   document.querySelectorAll("[data-edit]").forEach(b=>b.addEventListener("click", ()=>{ const l=S.logs[b.dataset.edit]; const box=b.closest(".log"); if(!l || !box || box.querySelector(".logedit")) return;
-    const ks=KINDS.includes(l.kind)||!l.kind? KINDS : [l.kind].concat(KINDS); const body=box.children[1]; const ed=document.createElement("div"); ed.className="logedit"; ed.style.cssText="flex:1;min-width:0";
+    const ks=KINDS.includes(l.kind)||!l.kind? KINDS : [l.kind].concat(KINDS); const body=box.children[1]; const ed=document.createElement("div"); ed.className="logedit f"; ed.style.cssText="flex:1;min-width:0;display:flex;flex-direction:column;gap:10px";
     ed.innerHTML=`<div class="grid2"><label>日付<input type="date" class="le-date" value="${esc(toISO(l.date))}"></label><label>種別<select class="le-kind">${ks.map(k=>`<option ${k===l.kind?"selected":""}>${esc(k)}</option>`).join("")}</select></label></div><label>内容<textarea class="le-text" style="min-height:120px"></textarea></label><div class="btns"><button class="btn primary le-save" type="button">保存</button> <button class="btn le-cancel" type="button">やめる</button></div>`;
     ed.querySelector(".le-text").value=l.text||""; body.hidden=true; box.appendChild(ed);
     ed.querySelector(".le-cancel").addEventListener("click", ()=>{ ed.remove(); body.hidden=false; });
