@@ -324,7 +324,7 @@ async function resolveKey(){
 function applyData(d, fromCache){
   S.companies={}; S.workers={}; S.logs={};
   d.companies.forEach(c=>S.companies[c.id]=c); d.workers.forEach(w=>S.workers[w.id]=w); d.logs.forEach(l=>S.logs[l.id]=l);
-  S.refreshedAt=d.refreshedAt; S.fromCache=!!fromCache; S.ready=true; if(!fromCache) S.lastFetch=Date.now(); S.staffList=d.staffList||[]; S.flags=d.flags||[]; S.pre={}; (d.pre||[]).forEach(p=>S.pre[p.id]=p); S.preCands=d.preCands||[]; S.preSteps=d.preSteps||S.preSteps||[]; S.news=d.news||{items:[],seen:{}}; S.links=d.links||[]; S.orphans=d.orphans||[]; S.aliases=d.aliases||[]; S.tt=d.tt||null; S.mikomi={}; (d.mikomi||[]).forEach(p=>S.mikomi[p.id]=p); setTimeout(updateNewsBadge,0);
+  S.followLog=d.followLog||[]; S.refreshedAt=d.refreshedAt; S.fromCache=!!fromCache; S.ready=true; if(!fromCache) S.lastFetch=Date.now(); S.staffList=d.staffList||[]; S.flags=d.flags||[]; S.pre={}; (d.pre||[]).forEach(p=>S.pre[p.id]=p); S.preCands=d.preCands||[]; S.preSteps=d.preSteps||S.preSteps||[]; S.news=d.news||{items:[],seen:{}}; S.links=d.links||[]; S.orphans=d.orphans||[]; S.aliases=d.aliases||[]; S.tt=d.tt||null; S.mikomi={}; (d.mikomi||[]).forEach(p=>S.mikomi[p.id]=p); setTimeout(updateNewsBadge,0);
   if(!staff && !S.pickerShown){ S.pickerShown=true; setTimeout(()=>openStaff(true),0); }
 }
 async function load(silent, fresh){
@@ -400,7 +400,7 @@ window.addEventListener("hashchange", ()=>{ window.scrollTo(0,0); render(); });
 $("#back").addEventListener("click", ()=>{ const r=route(); if(r.view==="w"){ const w=S.workers[r.id]; go(w? `#/c/${encodeURIComponent(w.cid)}` : "#/"); } else if(r.view==="newworker"){ go(`#/c/${encodeURIComponent(r.id)}`); } else if(r.view==="prec"||r.view==="newpre"){ go("#/pre"); } else if(r.view==="m"||r.view==="newmk"){ go("#/mk"); } else go("#/"); });
 $("#staffBtn").addEventListener("click", ()=>openStaff(false));
 // ---------- 更新（手動ボタン・引っぱって更新・復帰時/定期の自動更新） ----------
-const busyInput=()=>{ if(document.querySelector(".logedit")) return true; const a=document.activeElement; return !!(a && (a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.tagName==="SELECT")); };
+const busyInput=()=>{ if(document.querySelector(".logedit,#fform[data-open]")) return true; const a=document.activeElement; return !!(a && (a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.tagName==="SELECT")); };
 async function refresh(manual){ if(S.loading) return; if(!manual && busyInput()) return; S.loading=true; const b=$("#refreshBtn"); b.classList.add("spin"); try{ await load(true, manual); if(manual) toast("最新に更新しました"); } finally { S.loading=false; b.classList.remove("spin"); } }
 $("#refreshBtn").addEventListener("click", ()=>refresh(true));
 document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible" && Date.now()-(S.lastFetch||0)>60000) refresh(false); });
@@ -642,9 +642,27 @@ function ageOf(w){ const p=String(w.birth||"").split("-").join("/").split("/").m
 function mapBtn(a){ const t=String(a||"").trim(); return t? `<a class="btn" id="mapBtn" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t)}" target="_blank" rel="noopener">📍 地図でひらく</a>` : ""; }
 function telBtn(t){ const n=String(t||"").match(/0\d[\d\-]{7,12}/); return n? `<a class="btn tel" href="tel:${n[0].replace(/-/g,"")}">📞 ${esc(n[0])}</a>`:""; }
 
+// 対応中の件（訪問などの履歴とは別もの）。ページの上に出す。会社のページでは、その会社の人に付いた件も並べる。完了にすると表からは消え、「これまでの対応」に残る
+const lvDots = n => "●".repeat(n||2)+"○".repeat(3-(n||2));
+function followCard(scope, rec){ if(!rec) return ""; const f=rec.follow&&rec.follow.open? rec.follow : null;
+  const subs = scope==="company"? workersOf(rec.id).filter(w=>w.follow&&w.follow.open) : [];
+  const item=(x, who, to)=>{ const d=daysTo(x.next); const cls=(d!==null&&d<=3)?"crit":((d!==null&&d<=7)||x.level>=3)?"warn":"acc"; const when=d===null? "" : d<0? ` 超過${-d}日` : d===0? " 今日" : ` あと${d}日`;
+    return `<div class="fitem"${to?` data-fgo="${esc(to)}"`:""} style="padding:10px 0;border-bottom:1px solid var(--line);${to?"cursor:pointer":""}">${who?`<div style="font-size:12.5px;color:var(--muted)">${esc(who)}${to?" ›":""}</div>`:""}<div class="fnote" style="font-size:16px;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere">${x.note? esc(x.note) : `<span style="color:var(--muted);font-weight:400">（内容が入っていません）</span>`}</div><div style="margin-top:5px;font-size:12.5px;color:var(--muted)"><span class="pill ${cls}">${lvDots(x.level)}${x.next?" "+esc(x.next)+"まで"+when:""}</span> ${esc(x.staff||"")} ${esc(x.at||"")}</div></div>`; };
+  const past=(S.followLog||[]).filter(h=> scope==="company"? h.cid===rec.id : h.tid===rec.id).slice().sort((a,b)=>String(b.doneAt||"").localeCompare(String(a.doneAt||""))); const n=(f?1:0)+subs.length;
+  return `<section class="sec" id="fcard"><div class="sec-h"><h2>🚩 対応中の件${n?` (${n})`:""}</h2></div><div class="card">
+    ${f? item(f, subs.length? "この会社の件" : "", "") : ""}${subs.map(w=>item(w.follow, w.name, "#/w/"+encodeURIComponent(w.id))).join("")}
+    ${n? "" : `<div class="empty" style="padding:4px 0 10px">いま対応中の件はありません</div>`}
+    <div class="btns" id="fbtns">${f? `<button class="btn" id="fEdit" type="button">内容を直す</button><button class="btn primary" id="fDone" type="button">✅ 対応完了にする</button>` : `<button class="btn primary" id="fNew" type="button">＋ 対応中の件を登録する</button>`}</div>
+    <div class="f" id="fform" style="display:none;flex-direction:column;gap:10px;margin-top:10px">
+      <label>対応の内容（何をする件か）<textarea id="fNote" maxlength="200" style="min-height:64px" placeholder="例：在留期限の更新書類を回収する">${esc((f&&f.note)||"")}</textarea></label>
+      <div class="grid2"><label>対応レベル<select id="fLevel">${[1,2,3].map(k=>`<option value="${k}" ${(f?f.level:2)===k?"selected":""}>${k} ${["低","中","高（急ぎ）"][k-1]}</option>`).join("")}</select></label><label>次回対応日<input id="fNext" type="date" value="${f?toISO(f.next):""}"></label></div>
+      <div class="btns"><button class="btn primary" id="fSave" type="button">保存する</button><button class="btn" id="fCancel" type="button">やめる</button></div>
+    </div>
+    ${past.length? `<button class="btn" id="fPast" type="button" data-t="これまでの対応（${past.length}件）" style="margin-top:12px;width:100%">▼ これまでの対応（${past.length}件）</button><div id="fPastList" style="display:none">${past.map(h=>`<div class="fpast" style="padding:10px 0;border-top:1px solid var(--line)">${scope==="company"&&h.type==="worker"?`<div style="font-size:12.5px;color:var(--muted)">${esc(h.tname||"")}</div>`:""}<div style="white-space:pre-wrap;overflow-wrap:anywhere">${h.note? esc(h.note) : "（内容なし）"}</div><div style="margin-top:3px;font-size:12px;color:var(--muted)">登録 ${esc(h.staff||"")} ${esc(h.at||"")} → 完了 ${esc(h.doneBy||"")} ${esc(h.doneAt||"")}</div></div>`).join("")}</div>` : ""}
+  </div></section>`; }
 function logSection(scope, pred, rec){
   const logs = sortLogs(Object.values(S.logs).filter(pred)); const f=rec&&rec.follow&&rec.follow.open?rec.follow:null;
-  return `<section class="sec"><div class="sec-h"><h2>対応履歴 ${logs.length?`(${logs.length})`:""}</h2></div>
+  return `${followCard(scope, rec)}<section class="sec"><div class="sec-h"><h2>対応履歴 ${logs.length?`(${logs.length})`:""}</h2></div>
     <div class="card">
       <form class="f" id="logForm">
         <div class="grid3">
@@ -653,15 +671,6 @@ function logSection(scope, pred, rec){
           <label>入力者<input value="${esc(staff||"未設定")}" disabled></label>
         </div>
         <label>内容<textarea name="text" placeholder="行ったこと・話した内容・次にやること" required></textarea></label>
-        <div class="fbox">
-          <label class="chk"><input type="checkbox" name="fopen" id="fopen" ${f?"checked":""}> 継続対応中（対応中フラグを立てる）${f?` <span style="font-weight:400;color:var(--muted)">現在: ${esc(f.staff||"")} ${esc(f.at||"")}</span>`:""}</label>
-          <div class="grid2 fopts" id="fopts" ${f?"":"hidden"}>
-            <label>対応レベル<select name="flevel">${[1,2,3].map(n=>`<option value="${n}" ${(f?f.level:2)===n?"selected":""}>${n} ${["低","中","高（急ぎ）"][n-1]}</option>`).join("")}</select></label>
-            <label>次回対応日<input name="fnext" type="date" value="${f?toISO(f.next):""}"></label>
-          </div>
-          <div id="fnoteL" style="margin-top:10px;${f?"":"display:none"}"><label>対応の内容（何をする件か）<input name="fnote" maxlength="80" value="${esc((f&&f.note)||"")}" placeholder="例：在留期限の更新書類を回収する" autocomplete="off"></label></div>
-          <div class="empty" style="font-size:11.5px;padding:6px 0 0;text-align:left">チェックを外して履歴を追加すると「対応完了」になり、フラグと対応の内容が消えます。</div>
-        </div>
         <div class="btns"><button class="btn primary" type="submit">履歴を追加</button></div>
       </form>
     </div>
@@ -677,23 +686,35 @@ const draftClear = k => { const o=draftAll(); delete o[k]; draftPut(o); };
 function wireLogs(base, rec){
   // 履歴の本文は先頭3行だけ表示。長いものは「もっと見る」で開閉（本文タップでも開閉）
   document.querySelectorAll(".log .txt.clamp").forEach(t=>{ const b=t.nextElementSibling; if(!b) return; if(t.scrollHeight>t.clientHeight+2){ b.classList.add("show"); const tog=()=>{ const c=t.classList.toggle("clamp"); b.textContent=c?"もっと見る":"閉じる"; }; b.addEventListener("click", tog); t.addEventListener("click", tog); } });
-  const fsync=()=>{ const on=$("#fopen").checked; $("#fopts").hidden=!on; $("#fnoteL").style.display=on?"":"none"; };
-  $("#fopen").addEventListener("change", fsync);
+  // 「対応中の件」の箱は、ページの一番上（名前の箱のすぐ下）に置く
+  { const fc=$("#fcard"), hero=document.querySelector("#main .hero"); if(fc && hero) hero.after(fc); }
+  { const fid=base.type==="worker"? base.wid : base.cid;
+    const fput=async(o, msg, btn)=>{ const st=staff; if(!st){ toast("先に担当者を選んでください"); openStaff(true); return; } const t0=btn.textContent; btn.disabled=true; btn.textContent="保存中…";
+      try{ const r=await call("saveFollow", Object.assign({id:fid, type:base.type, staff:st, cid:base.cid, cname:base.cname, tname:base.type==="worker"? base.wname : base.cname}, o)); if(r && r.hist){ S.followLog=S.followLog||[]; S.followLog.push(r.hist); }
+        if(rec) rec.follow = o.open? {open:true, level:o.level, next:o.next, note:o.note, staff:st, at:today()} : null;
+        try{ const c=JSON.parse(localStorage.getItem("linola.cache")||"null"); if(c){ const t=(rec&&rec.cid!==undefined? c.workers : c.companies).find(x=>x.id===(rec&&rec.id)); if(t) t.follow=rec.follow; localStorage.setItem("linola.cache", JSON.stringify(c)); } }catch(_){}
+        toast(msg); render(); }
+      catch(err){ toast("保存に失敗: "+(err.message||err)); btn.disabled=false; btn.textContent=t0; } };
+    const showF=on=>{ const f=$("#fform"); f.style.display=on?"flex":"none"; if(on) f.dataset.open="1"; else delete f.dataset.open; $("#fbtns").style.display=on?"none":""; if(on) $("#fNote").focus(); };
+    if($("#fNew")) $("#fNew").addEventListener("click", ()=>showF(true)); if($("#fEdit")) $("#fEdit").addEventListener("click", ()=>showF(true)); $("#fCancel").addEventListener("click", ()=>showF(false));
+    $("#fSave").addEventListener("click", e=>{ const note=$("#fNote").value.trim(); if(!note){ toast("対応の内容を入れてください"); $("#fNote").focus(); return; } fput({open:true, level:Number($("#fLevel").value)||2, next:($("#fNext").value||"").replace(/-/g,"/"), note}, "対応中の件を保存しました", e.currentTarget); });
+    if($("#fDone")) $("#fDone").addEventListener("click", e=>{ const b=e.currentTarget; if(!b.dataset.sure){ b.dataset.sure="1"; b.textContent="もう一度押すと完了にします"; return; } fput({open:false, level:2, next:"", note:""}, "対応完了にしました（「これまでの対応」に残ります）", b); });
+    document.querySelectorAll("#fcard [data-fgo]").forEach(x=>x.addEventListener("click", ()=>go(x.dataset.fgo)));
+    if($("#fPast")) $("#fPast").addEventListener("click", ()=>{ const l=$("#fPastList"); const on=l.style.display==="none"; l.style.display=on?"":"none"; $("#fPast").textContent=(on?"▲ ":"▼ ")+$("#fPast").dataset.t; }); }
   // 書きかけを守る：入力のたびに端末へ控え、画面が描き直されても（自動の更新・アプリの切り替え・開き直し）元に戻す。追加できたら控えを消す
   { const form=$("#logForm"), E=form.elements, k=draftKey(); const d=draftAll()[k];
-    const save=()=>{ const o=draftAll(); if(E.text.value.trim()) o[k]={t:Date.now(), text:E.text.value, date:E.date.value, kind:E.kind.value, fopen:E.fopen.checked, flevel:E.flevel.value, fnext:E.fnext.value, fnote:E.fnote.value}; else delete o[k]; draftPut(o); };
-    if(d && d.text){ E.text.value=d.text; if(d.date) E.date.value=d.date; if([...E.kind.options].some(x=>x.value===d.kind)) E.kind.value=d.kind; E.fopen.checked=!!d.fopen; if(d.flevel) E.flevel.value=d.flevel; E.fnext.value=d.fnext||""; E.fnote.value=d.fnote||""; fsync();
+    const save=()=>{ const o=draftAll(); if(E.text.value.trim()) o[k]={t:Date.now(), text:E.text.value, date:E.date.value, kind:E.kind.value}; else delete o[k]; draftPut(o); };
+    if(d && d.text){ E.text.value=d.text; if(d.date) E.date.value=d.date; if([...E.kind.options].some(x=>x.value===d.kind)) E.kind.value=d.kind;
       const n=document.createElement("div"); n.id="draftNote"; n.style.cssText="font-size:12px;color:var(--muted)"; n.innerHTML=`書きかけを残しています。<a href="#" id="draftDel">消す</a>`; E.text.closest("label").after(n);
       n.querySelector("#draftDel").addEventListener("click", e=>{ e.preventDefault(); draftClear(k); E.text.value=""; n.remove(); }); }
     form.addEventListener("input", save); form.addEventListener("change", save); }
   $("#logForm").addEventListener("submit", async e=>{
     e.preventDefault(); const f=new FormData(e.target); const st=staff;
     if(!st){ toast("先に担当者を選んでください"); openStaff(true); return; }
-    const open=!!f.get("fopen"); const follow={open, level:Number(f.get("flevel"))||2, next:open?(f.get("fnext")||"").replace(/-/g,"/"):"", note:open?String(f.get("fnote")||"").trim():""};
-    const data=Object.assign({}, base, {date:f.get("date"), kind:f.get("kind"), staff:st, text:(f.get("text")||"").trim(), follow});
+    const data=Object.assign({}, base, {date:f.get("date"), kind:f.get("kind"), staff:st, text:(f.get("text")||"").trim()});
     if(!data.text) return;
     const btn=e.target.querySelector("button[type=submit]"); btn.disabled=true; btn.textContent="保存中…";
-    try{ let id; if(base.mk){ const key=ttKeyOr(); if(!key) throw new Error("担当者が分かりません"); id=await call("mikomiLog", key, data); } else id=await call("addLog", data); const {follow:_f, ...lg}=data; S.logs[id]=Object.assign({id, createdAt:new Date().toISOString()}, lg); if(rec) rec.follow = open? {open:true, level:follow.level, next:follow.next, note:follow.note, staff:st, at:today()} : null; draftClear(draftKey()); try{ const c=JSON.parse(localStorage.getItem("linola.cache")||"null"); if(c){ const t=(rec&&rec.cid!==undefined? c.workers : c.companies).find(x=>x.id===(rec&&rec.id)); if(t) t.follow=rec.follow; localStorage.setItem("linola.cache", JSON.stringify(c)); } }catch(_){} toast(open?"履歴を追加（対応中）":"履歴を追加しました"); render(); }
+    try{ let id; if(base.mk){ const key=ttKeyOr(); if(!key) throw new Error("担当者が分かりません"); id=await call("mikomiLog", key, data); } else id=await call("addLog", data); S.logs[id]=Object.assign({id, createdAt:new Date().toISOString()}, data); draftClear(draftKey()); toast("履歴を追加しました"); render(); }
     catch(err){ toast("保存に失敗: "+(err.message||err)); btn.disabled=false; btn.textContent="履歴を追加"; }
   });
   // 履歴の編集：その場で 日付・種別・内容 を直す（入力者はそのまま。直した記録はサーバーの「変更記録」に残る）
