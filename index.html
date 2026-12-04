@@ -225,6 +225,7 @@ body{overflow-x:clip;max-width:100%;overscroll-behavior-x:none}
 .wphoto img{cursor:zoom-in}
 .lb{position:fixed;inset:0;background:rgba(0,0,0,.88);display:grid;place-items:center;z-index:99;padding:16px}
 .lb img{width:min(92vw,560px);max-height:92vh;border-radius:12px;object-fit:contain;box-shadow:0 8px 40px rgba(0,0,0,.5)}
+[hidden]{display:none!important}
 .btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 14px;font-size:14px;cursor:pointer;font-weight:500}
 .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
@@ -400,7 +401,10 @@ window.addEventListener("hashchange", ()=>{ window.scrollTo(0,0); render(); });
 $("#back").addEventListener("click", ()=>{ const r=route(); if(r.view==="w"){ const w=S.workers[r.id]; go(w? `#/c/${encodeURIComponent(w.cid)}` : "#/"); } else if(r.view==="newworker"){ go(`#/c/${encodeURIComponent(r.id)}`); } else if(r.view==="prec"||r.view==="newpre"){ go("#/pre"); } else if(r.view==="m"||r.view==="newmk"){ go("#/mk"); } else go("#/"); });
 $("#staffBtn").addEventListener("click", ()=>openStaff(false));
 // ---------- 更新（手動ボタン・引っぱって更新・復帰時/定期の自動更新） ----------
-const busyInput=()=>{ if(document.querySelector(".logedit,#fform[data-open]")) return true; const a=document.activeElement; return !!(a && (a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.tagName==="SELECT")); };
+// 入力・選択の途中か（途中なら自動の更新をしない＝描き直しで入力や選んだ会社が消えるのを防ぐ）：開いている入力欄がある／会社などを選びかけ／フォームの中身が最初と違う
+const formDirty=()=>{ if([...document.querySelectorAll("#main .picked")].some(e=>e.offsetParent && e.textContent.trim()!=="未選択")) return true;
+  return [...document.querySelectorAll("#main form input, #main form textarea, #main form select, #main .f input, #main .f textarea, #main .f select")].some(e=>{ if(e.disabled || !e.offsetParent) return false; if(e.type==="checkbox"||e.type==="radio") return e.checked!==e.defaultChecked; if(e.tagName==="SELECT"){ const d=[...e.options].findIndex(o=>o.defaultSelected); return e.selectedIndex!==(d<0?0:d); } return e.value!==e.defaultValue; }); };
+const busyInput=()=>{ if(document.querySelector(".logedit,#fform[data-open],#tf:not([hidden])") || formDirty()) return true; const a=document.activeElement; return !!(a && (a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.tagName==="SELECT")); };
 async function refresh(manual){ if(S.loading) return; if(!manual && busyInput()) return; S.loading=true; const b=$("#refreshBtn"); b.classList.add("spin"); try{ await load(true, manual); if(manual) toast("最新に更新しました"); } finally { S.loading=false; b.classList.remove("spin"); } }
 $("#refreshBtn").addEventListener("click", ()=>refresh(true));
 document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible" && Date.now()-(S.lastFetch||0)>60000) refresh(false); });
