@@ -665,7 +665,7 @@ function logSection(scope, pred, rec){
       </form>
     </div>
     <div class="card" style="margin-top:8px">
-      ${logs.map(l=>`<div class="log"><div class="when">${esc(l.date)}</div><div style="flex:1;min-width:0"><div class="who"><span class="kindtag">${esc(l.kind||"")}</span>${l.src==="LINE"&&l.kind!=="LINE"?'<span class="pill line">LINE</span>':""}${l.imp?'<span class="pill crit">重要</span>':""}${esc(l.staff||"")}${scope==="company"&&l.wid?`<span class="pill acc">${esc(l.wname||"")}</span>`:""}<button class="del" data-del="${esc(l.id)}">削除</button></div><div class="txt clamp">${esc(l.text)}</div><button class="more" type="button">もっと見る</button></div></div>`).join("") || `<div class="empty">まだ履歴がありません</div>`}
+      ${logs.map(l=>`<div class="log"><div class="when">${esc(l.date)}</div><div style="flex:1;min-width:0"><div class="who"><span class="kindtag">${esc(l.kind||"")}</span>${l.src==="LINE"&&l.kind!=="LINE"?'<span class="pill line">LINE</span>':""}${l.imp?'<span class="pill crit">重要</span>':""}${esc(l.staff||"")}${scope==="company"&&l.wid?`<span class="pill acc">${esc(l.wname||"")}</span>`:""}<button class="del" data-edit="${esc(l.id)}" style="margin-left:auto">編集</button><button class="del" data-del="${esc(l.id)}" style="margin-left:12px">削除</button></div><div class="txt clamp">${esc(l.text)}</div><button class="more" type="button">もっと見る</button></div></div>`).join("") || `<div class="empty">まだ履歴がありません</div>`}
     </div></section>`;
 }
 function wireLogs(base, rec){
@@ -682,6 +682,16 @@ function wireLogs(base, rec){
     try{ let id; if(base.mk){ const key=ttKeyOr(); if(!key) throw new Error("担当者が分かりません"); id=await call("mikomiLog", key, data); } else id=await call("addLog", data); const {follow:_f, ...lg}=data; S.logs[id]=Object.assign({id, createdAt:new Date().toISOString()}, lg); if(rec) rec.follow = open? {open:true, level:follow.level, next:follow.next, staff:st, at:today()} : null; try{ const c=JSON.parse(localStorage.getItem("linola.cache")||"null"); if(c){ const t=(rec&&rec.cid!==undefined? c.workers : c.companies).find(x=>x.id===(rec&&rec.id)); if(t) t.follow=rec.follow; localStorage.setItem("linola.cache", JSON.stringify(c)); } }catch(_){} toast(open?"履歴を追加（対応中）":"履歴を追加しました"); render(); }
     catch(err){ toast("保存に失敗: "+(err.message||err)); btn.disabled=false; btn.textContent="履歴を追加"; }
   });
+  // 履歴の編集：その場で 日付・種別・内容 を直す（入力者はそのまま。直した記録はサーバーの「変更記録」に残る）
+  document.querySelectorAll("[data-edit]").forEach(b=>b.addEventListener("click", ()=>{ const l=S.logs[b.dataset.edit]; const box=b.closest(".log"); if(!l || !box || box.querySelector(".logedit")) return;
+    const ks=KINDS.includes(l.kind)||!l.kind? KINDS : [l.kind].concat(KINDS); const body=box.children[1]; const ed=document.createElement("div"); ed.className="logedit"; ed.style.cssText="flex:1;min-width:0";
+    ed.innerHTML=`<div class="grid2"><label>日付<input type="date" class="le-date" value="${esc(toISO(l.date))}"></label><label>種別<select class="le-kind">${ks.map(k=>`<option ${k===l.kind?"selected":""}>${esc(k)}</option>`).join("")}</select></label></div><label>内容<textarea class="le-text" style="min-height:120px"></textarea></label><div class="btns"><button class="btn primary le-save" type="button">保存</button> <button class="btn le-cancel" type="button">やめる</button></div>`;
+    ed.querySelector(".le-text").value=l.text||""; body.hidden=true; box.appendChild(ed);
+    ed.querySelector(".le-cancel").addEventListener("click", ()=>{ ed.remove(); body.hidden=false; });
+    ed.querySelector(".le-save").addEventListener("click", async ()=>{ const st=staff; if(!st){ toast("先に担当者を選んでください"); openStaff(true); return; }
+      const text=ed.querySelector(".le-text").value.trim(); if(!text){ toast("内容を入れてください"); return; } const sv=ed.querySelector(".le-save"); sv.disabled=true; sv.textContent="保存中…";
+      try{ const r=await call("editLog", {id:l.id, date:ed.querySelector(".le-date").value||l.date, kind:ed.querySelector(".le-kind").value, text, staff:st}); Object.assign(l, {date:r.date, kind:r.kind, text:r.text}); toast("履歴を直しました"); render(); }
+      catch(err){ toast("保存に失敗: "+(err.message||err)); sv.disabled=false; sv.textContent="保存"; } }); }));
   document.querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click", async ()=>{ if(!confirm("この履歴を削除しますか？")) return; try{ await call("deleteLog", b.dataset.del); delete S.logs[b.dataset.del]; toast("削除しました"); render(); }catch(err){ toast("削除に失敗"); } }));
 }
 
