@@ -158,6 +158,10 @@ body{overflow-x:clip;max-width:100%;overscroll-behavior-x:none}
 .wgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:3px 12px;margin-top:7px;font-size:12.5px;line-height:1.45}
 .wi{display:flex;gap:6px;min-width:0}.wi.full{grid-column:1/-1}
 .wk{flex:none;width:3.3em;color:var(--muted)}.wv{min-width:0;overflow-wrap:anywhere}.wv.no{color:var(--muted)}
+.relt{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.rel{padding:9px 0;border-bottom:1px solid var(--line)}.relh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.relh a,.relh b{font-weight:600}
+.relb{margin-left:auto;display:flex;gap:12px}.relb button{border:0;background:none;padding:4px 2px;color:var(--muted);font-size:12px;text-decoration:underline;cursor:pointer}
+.rels{font-size:12px;color:var(--muted)}.reln{margin-top:3px;font-size:13.5px;white-space:pre-wrap;overflow-wrap:anywhere}
 .frchip{display:flex;align-items:center;gap:8px;padding:5px 0}.frchip a{font-weight:600}.frchip small{color:var(--muted);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .t{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 名前が長くても注意ピルが「…」で隠れないよう、名前だけを省略しピルは必ず表示 */
@@ -1143,34 +1147,48 @@ function viewCompanyForm(c){
   const dc=$("#delC"); if(dc) dc.addEventListener("click", async ()=>{ if(workersOf(c.id).length){ alert("所属の外国人がいる企業は削除できません"); return; } if(confirm(`「${c.name}」を削除しますか？`)){ await call("deleteOwn","company",c.id); delete S.companies[c.id]; go("#/"); } });
 }
 
-// 個人のページの「人となり・つながり」：通称・特徴・仲がいい人（台帳の中の人とつなぐ）・社外のつながり
-function profSection(w){ const fr=(w.friends||[]).map(i=>S.workers[i]).filter(Boolean);
-  return `<section class="sec" id="profSec"><div class="sec-h"><h2>人となり・つながり</h2></div><div class="card">
+// 個人のページの「人となり・社外関係」：通称・特徴と、社外関係（相手・カテゴリー・コメント）。相手は台帳の中の人（つなぐと相手のページにも出る）か、台帳にいない人（名前を書く）
+const REL_CATS=["友人","交際","交流","親族","無関係"];
+const relList = w => (w.rels||[]).map(r=>({x:S.workers[r.wid], cat:r.cat||"", note:r.note||""})).filter(e=>e.x).concat((w.outs||[]).map(o=>({eid:o.eid, name:o.name||"", cat:o.cat||"", note:o.note||""})));
+function profSection(w){ const L=relList(w);
+  return `<section class="sec" id="profSec"><div class="sec-h"><h2>人となり・社外関係</h2></div><div class="card">
     <div id="profView">${kv("通称",w.nick||"—")}${kv("特徴",w.trait||"—")}
-      <div class="kv"><div class="k">仲がいい人</div><div class="v" id="frList">${fr.map(x=>`<div class="frchip"><a href="#/w/${encodeURIComponent(x.id)}">${esc(x.name)}</a><small>${esc(x.nick? "（"+x.nick+"）" : "")}${esc(String((S.companies[x.cid]||{}).name||""))}${x.retired?" · 退職":""}</small><button type="button" style="border:0;background:none;padding:4px 2px;color:var(--muted);font-size:12px;text-decoration:underline;cursor:pointer;flex:none" data-frx="${esc(x.id)}">外す</button></div>`).join("") || "—"}</div></div>
-      ${kv("社外のつながり",w.outer||"—")}
-      <div class="btns"><button class="btn" id="profEdit" type="button">通称・特徴・社外を書く</button><button class="btn" id="frAdd" type="button">＋ 仲がいい人をつなぐ</button></div>
-      <div class="f" id="frBox" hidden style="flex-direction:column;gap:8px;margin-top:10px"><label>台帳の中から探す<input id="frQ" placeholder="名前・フリガナ・通称で検索" autocomplete="off"></label><div class="list" id="frR"></div><div class="btns"><button class="btn ghost" id="frClose" type="button">閉じる</button></div></div>
+      <div class="relt">社外関係${L.length?` (${L.length})`:""}</div>
+      <div id="relList">${L.map((e,i)=>`<div class="rel"><div class="relh">${e.x? `<a href="#/w/${encodeURIComponent(e.x.id)}">${esc(e.x.name)}</a>` : `<b>${esc(e.name||"（名前なし）")}</b>`}${e.cat?`<span class="pill acc">${esc(e.cat)}</span>`:""}<span class="relb"><button type="button" data-red="${i}">直す</button><button type="button" data-rex="${i}">外す</button></span></div><div class="rels">${esc(e.x? [e.x.nick?"通称 "+e.x.nick:"", String((S.companies[e.x.cid]||{}).name||""), e.x.retired?"退職":""].filter(Boolean).join(" · ") : "台帳にいない人")}</div>${e.note?`<div class="reln">${esc(e.note)}</div>`:""}</div>`).join("") || `<div class="empty" style="padding:6px 0 4px">まだ登録がありません</div>`}</div>
+      <div class="btns"><button class="btn" id="profEdit" type="button">通称・特徴を書く</button><button class="btn" id="relAdd" type="button">＋ 社外関係を足す</button></div>
     </div><div id="profFormBox"></div>
   </div></section>`; }
 function wireProf(w){ const need=()=>{ if(staff) return staff; toast("先に担当者を選んでください"); openStaff(true); return ""; };
-  $("#profEdit").addEventListener("click", ()=>{ const box=$("#profFormBox"); $("#profView").hidden=true;
-    box.innerHTML=`<div class="logedit f" style="display:flex;flex-direction:column;gap:10px"><label>通称（呼び名）<input id="pfNick" maxlength="40" value="${esc(w.nick||"")}" placeholder="例：エイさん" autocomplete="off"></label><label>特徴（ひとこと）<textarea id="pfTrait" maxlength="200" style="min-height:64px" placeholder="例：明るい。料理が得意。リーダー格"></textarea></label><label>社外のつながり（うちの支援先ではない人との関係）<textarea id="pfOuter" maxlength="500" style="min-height:80px" placeholder="例：同じ寮の○○さん（別の会社・ミャンマー）と仲がいい／姉が大阪で働いている"></textarea></label><div class="btns"><button class="btn primary" id="pfSave" type="button">保存する</button><button class="btn" id="pfCancel" type="button">やめる</button></div></div>`;
-    $("#pfTrait").value=w.trait||""; $("#pfOuter").value=w.outer||""; $("#pfNick").focus();
-    $("#pfCancel").addEventListener("click", ()=>{ box.innerHTML=""; $("#profView").hidden=false; });
+  const box=$("#profFormBox"), L=relList(w), FS="display:flex;flex-direction:column;gap:10px"; const close=()=>{ box.innerHTML=""; $("#profView").hidden=false; };
+  $("#profEdit").addEventListener("click", ()=>{ $("#profView").hidden=true;
+    box.innerHTML=`<div class="logedit f" style="${FS}"><label>通称（呼び名）<input id="pfNick" maxlength="40" value="${esc(w.nick||"")}" placeholder="例：エイさん" autocomplete="off"></label><label>特徴（ひとこと）<textarea id="pfTrait" maxlength="200" style="min-height:64px" placeholder="例：明るい。料理が得意。リーダー格"></textarea></label><div class="btns"><button class="btn primary" id="pfSave" type="button">保存する</button><button class="btn" id="pfCancel" type="button">やめる</button></div></div>`;
+    $("#pfTrait").value=w.trait||""; $("#pfNick").focus(); $("#pfCancel").addEventListener("click", close);
     $("#pfSave").addEventListener("click", async e=>{ const st=need(); if(!st) return; const b=e.currentTarget; b.disabled=true; b.textContent="保存中…";
-      try{ const r=await call("profSave", {id:w.id, nick:$("#pfNick").value, trait:$("#pfTrait").value, outer:$("#pfOuter").value, staff:st}); w.nick=r.nick; w.trait=r.trait; w.outer=r.outer; toast("保存しました"); render(); }
+      try{ const r=await call("profSave", {id:w.id, nick:$("#pfNick").value, trait:$("#pfTrait").value, staff:st}); w.nick=r.nick; w.trait=r.trait; toast("保存しました"); render(); }
       catch(err){ toast("保存に失敗: "+(err.message||err)); b.disabled=false; b.textContent="保存する"; } }); });
-  const link=async(x, on, b)=>{ const st=need(); if(!st) return; b.disabled=true;
-    try{ await call("profLink", {a:w.id, b:x.id, on, staff:st}); const upd=(p,q)=>{ const l=(p.friends||[]).filter(i=>i!==q.id); if(on) l.push(q.id); p.friends=l; }; upd(w,x); upd(x,w); toast(on? x.name+" さんとつなぎました" : "つながりを外しました"); render(); }
-    catch(err){ toast("保存に失敗: "+(err.message||err)); b.disabled=false; } };
-  const box=$("#frBox"); const openBox=on=>{ box.hidden=!on; box.classList.toggle("logedit", on); if(on) $("#frQ").focus(); else { $("#frQ").value=""; $("#frR").innerHTML=""; } };
-  $("#frAdd").addEventListener("click", ()=>openBox(true)); $("#frClose").addEventListener("click", ()=>openBox(false));
-  const nz=t=>String(t||"").toLowerCase().split(" ").join("").split("　").join("");
-  $("#frQ").addEventListener("input", e=>{ const k=nz(e.target.value); const r=k? Object.values(S.workers).filter(x=>x.id!==w.id && !x.moved && !(w.friends||[]).includes(x.id) && (nz(x.name).includes(k)||nz(x.kana).includes(k)||nz(x.nick).includes(k))).slice(0,8) : [];
-    $("#frR").innerHTML=r.map((x,i)=>`<button type="button" class="row" data-frp="${i}"><div class="body"><div class="t"><span class="nm">${esc(x.name)}</span></div><div class="s">${esc([x.nick? "通称 "+x.nick : "", String((S.companies[x.cid]||{}).name||""), x.retired?"退職":""].filter(Boolean).join(" · "))}</div></div></button>`).join("") || (k? `<div class="empty" style="padding:6px 0">見つかりません（台帳にいない人は「社外のつながり」に書いてください）</div>` : "");
-    $("#frR").querySelectorAll("[data-frp]").forEach(b=>b.addEventListener("click", ()=>link(r[Number(b.dataset.frp)], true, b))); });
-  document.querySelectorAll("#frList [data-frx]").forEach(b=>b.addEventListener("click", ()=>{ if(!b.dataset.sure){ b.dataset.sure="1"; b.textContent="もう一度で外す"; return; } const x=S.workers[b.dataset.frx]; if(x) link(x, false, b); }));
+  // 社外関係を 足す（e なし）／直す（e あり）
+  const relForm=e=>{ $("#profView").hidden=true; let pick=(e&&e.x)||null;
+    box.innerHTML=`<div class="logedit f" style="${FS}"><b>${e?"社外関係を直す":"社外関係を足す"}</b>
+      ${!e? `<label>相手を台帳の中から探す<input id="rlQ" placeholder="名前・フリガナ・通称で検索" autocomplete="off"></label><div class="list" id="rlR"></div><div class="picked" id="rlP">未選択</div><label>台帳にいない人は、名前をここに書く<input id="rlName" maxlength="60" placeholder="例：同じ寮の○○さん（別の会社）" autocomplete="off"></label>` : e.x? `<div>相手：<b>${esc(e.x.name)}</b></div>` : `<label>相手の名前<input id="rlName" maxlength="60" value="${esc(e.name)}" autocomplete="off"></label>`}
+      <label>カテゴリー<select id="rlCat"><option value="">（選んでください）</option>${REL_CATS.map(k=>`<option ${e&&e.cat===k?"selected":""}>${k}</option>`).join("")}</select></label>
+      <label>コメント<textarea id="rlNote" maxlength="300" style="min-height:72px" placeholder="例：同郷で毎週会っている／姉。大阪で働いている"></textarea></label>
+      <div class="btns"><button class="btn primary" id="rlSave" type="button">保存する</button><button class="btn" id="rlCancel" type="button">やめる</button></div></div>`;
+    $("#rlNote").value=e? e.note : ""; $("#rlCancel").addEventListener("click", close);
+    if(!e){ const nz=t=>String(t||"").toLowerCase().split(" ").join("").split("　").join(""); const used=(w.rels||[]).map(r=>r.wid);
+      $("#rlQ").addEventListener("input", ev=>{ const k=nz(ev.target.value); const r=k? Object.values(S.workers).filter(x=>x.id!==w.id && !x.moved && !used.includes(x.id) && (nz(x.name).includes(k)||nz(x.kana).includes(k)||nz(x.nick).includes(k))).slice(0,8) : [];
+        $("#rlR").innerHTML=r.map((x,i)=>`<button type="button" class="row" data-rlp="${i}"><div class="body"><div class="t"><span class="nm">${esc(x.name)}</span></div><div class="s">${esc([x.nick? "通称 "+x.nick : "", String((S.companies[x.cid]||{}).name||""), x.retired?"退職":""].filter(Boolean).join(" · "))}</div></div></button>`).join("") || (k? `<div class="empty" style="padding:6px 0">見つかりません。台帳にいない人は、下に名前を書いてください</div>` : "");
+        $("#rlR").querySelectorAll("[data-rlp]").forEach(b=>b.addEventListener("click", ()=>{ pick=r[Number(b.dataset.rlp)]; $("#rlP").textContent="選択中："+pick.name; $("#rlQ").value=""; $("#rlR").innerHTML=""; $("#rlName").value=""; })); });
+      $("#rlName").addEventListener("input", ev=>{ if(ev.target.value.trim() && pick){ pick=null; $("#rlP").textContent="未選択"; } }); }
+    $("#rlSave").addEventListener("click", async ev=>{ const st=need(); if(!st) return; const cat=$("#rlCat").value, note=$("#rlNote").value.trim(), name=$("#rlName")? $("#rlName").value.trim() : "";
+      if(!pick && !name){ toast("相手を選ぶか、名前を書いてください"); return; } if(!cat){ toast("カテゴリーを選んでください"); return; }
+      const b=ev.currentTarget; b.disabled=true; b.textContent="保存中…";
+      try{ if(pick){ const r=await call("profLink", {a:w.id, b:pick.id, on:true, cat, note, staff:st}); w.rels=r.a; pick.rels=r.b; } else { const r=await call("profOut", {id:w.id, eid:(e&&e.eid)||"", name, cat, note, staff:st}); w.outs=r.outs; } toast("社外関係を保存しました"); render(); }
+      catch(err){ toast("保存に失敗: "+(err.message||err)); b.disabled=false; b.textContent="保存する"; } }); };
+  $("#relAdd").addEventListener("click", ()=>relForm(null));
+  document.querySelectorAll("#relList [data-red]").forEach(b=>b.addEventListener("click", ()=>relForm(L[Number(b.dataset.red)])));
+  document.querySelectorAll("#relList [data-rex]").forEach(b=>b.addEventListener("click", async ()=>{ if(!b.dataset.sure){ b.dataset.sure="1"; b.textContent="もう一度で外す"; return; } const st=need(); if(!st) return; const e=L[Number(b.dataset.rex)]; b.disabled=true;
+    try{ if(e.x){ const r=await call("profLink", {a:w.id, b:e.x.id, on:false, staff:st}); w.rels=r.a; e.x.rels=r.b; } else { const r=await call("profOut", {id:w.id, eid:e.eid, del:true, staff:st}); w.outs=r.outs; } toast("社外関係を外しました"); render(); }
+    catch(err){ toast("保存に失敗: "+(err.message||err)); b.disabled=false; } }));
 }
 function viewWorker(id){
   const w=S.workers[id]; if(!w){ $("#main").innerHTML=`<div class="empty">見つかりません</div>`; return; }
