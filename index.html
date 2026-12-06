@@ -1148,7 +1148,7 @@ function viewCompanyForm(c){
 }
 
 // 個人のページの「人となり・社外関係」：通称・特徴と、社外関係（相手・カテゴリー・コメント）。相手は台帳の中の人（つなぐと相手のページにも出る）か、台帳にいない人（名前を書く）
-const REL_CATS=["友人","交際","交流","親族","無関係"];
+const REL_CATS=["友人","交際","交流","親族","完全Linola外"];
 const relList = w => (w.rels||[]).map(r=>({x:S.workers[r.wid], cat:r.cat||"", note:r.note||""})).filter(e=>e.x).concat((w.outs||[]).map(o=>({eid:o.eid, name:o.name||"", cat:o.cat||"", note:o.note||""})));
 function profSection(w){ const L=relList(w);
   return `<section class="sec" id="profSec"><div class="sec-h"><h2>人となり・社外関係</h2></div><div class="card">
@@ -1169,13 +1169,13 @@ function wireProf(w){ const need=()=>{ if(staff) return staff; toast("先に担�
   // 社外関係を 足す（e なし）／直す（e あり）
   const relForm=e=>{ $("#profView").hidden=true; let pick=(e&&e.x)||null;
     box.innerHTML=`<div class="logedit f" style="${FS}"><b>${e?"社外関係を直す":"社外関係を足す"}</b>
-      ${!e? `<label>相手を台帳の中から探す<input id="rlQ" placeholder="名前・フリガナ・通称で検索" autocomplete="off"></label><div class="list" id="rlR"></div><div class="picked" id="rlP">未選択</div><label>台帳にいない人は、名前をここに書く<input id="rlName" maxlength="60" placeholder="例：同じ寮の○○さん（別の会社）" autocomplete="off"></label>` : e.x? `<div>相手：<b>${esc(e.x.name)}</b></div>` : `<label>相手の名前<input id="rlName" maxlength="60" value="${esc(e.name)}" autocomplete="off"></label>`}
+      ${!e? `<label>相手を台帳の中から探す<input id="rlQ" placeholder="名前・フリガナ・通称・会社名で検索" autocomplete="off"></label><div class="list" id="rlR"></div><div class="picked" id="rlP">未選択</div><label>台帳にいない人は、名前をここに書く<input id="rlName" maxlength="60" placeholder="例：同じ寮の○○さん（別の会社）" autocomplete="off"></label>` : e.x? `<div>相手：<b>${esc(e.x.name)}</b></div>` : `<label>相手の名前<input id="rlName" maxlength="60" value="${esc(e.name)}" autocomplete="off"></label>`}
       <label>カテゴリー<select id="rlCat"><option value="">（選んでください）</option>${REL_CATS.map(k=>`<option ${e&&e.cat===k?"selected":""}>${k}</option>`).join("")}</select></label>
       <label>コメント<textarea id="rlNote" maxlength="300" style="min-height:72px" placeholder="例：同郷で毎週会っている／姉。大阪で働いている"></textarea></label>
       <div class="btns"><button class="btn primary" id="rlSave" type="button">保存する</button><button class="btn" id="rlCancel" type="button">やめる</button></div></div>`;
     $("#rlNote").value=e? e.note : ""; $("#rlCancel").addEventListener("click", close);
     if(!e){ const nz=t=>String(t||"").toLowerCase().split(" ").join("").split("　").join(""); const used=(w.rels||[]).map(r=>r.wid);
-      $("#rlQ").addEventListener("input", ev=>{ const k=nz(ev.target.value); const r=k? Object.values(S.workers).filter(x=>x.id!==w.id && !x.moved && !used.includes(x.id) && (nz(x.name).includes(k)||nz(x.kana).includes(k)||nz(x.nick).includes(k))).slice(0,8) : [];
+      $("#rlQ").addEventListener("input", ev=>{ const k=nz(ev.target.value); const r=k? Object.values(S.workers).filter(x=>x.id!==w.id && !x.moved && !used.includes(x.id) && (nz(x.name).includes(k)||nz(x.kana).includes(k)||nz(x.nick).includes(k)||nz((S.companies[x.cid]||{}).name).includes(k)||((S.companies[x.cid]||{}).alt||[]).some(a=>nz(a).includes(k)))).slice(0,20) : [];
         $("#rlR").innerHTML=r.map((x,i)=>`<button type="button" class="row" data-rlp="${i}"><div class="body"><div class="t"><span class="nm">${esc(x.name)}</span></div><div class="s">${esc([x.nick? "通称 "+x.nick : "", String((S.companies[x.cid]||{}).name||""), x.retired?"退職":""].filter(Boolean).join(" · "))}</div></div></button>`).join("") || (k? `<div class="empty" style="padding:6px 0">見つかりません。台帳にいない人は、下に名前を書いてください</div>` : "");
         $("#rlR").querySelectorAll("[data-rlp]").forEach(b=>b.addEventListener("click", ()=>{ pick=r[Number(b.dataset.rlp)]; $("#rlP").textContent="選択中："+pick.name; $("#rlQ").value=""; $("#rlR").innerHTML=""; $("#rlName").value=""; })); });
       $("#rlName").addEventListener("input", ev=>{ if(ev.target.value.trim() && pick){ pick=null; $("#rlP").textContent="未選択"; } }); }
