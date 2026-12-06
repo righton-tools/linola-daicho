@@ -155,6 +155,10 @@ body{overflow-x:clip;max-width:100%;overscroll-behavior-x:none}
 .row{background:var(--surface);border-radius:var(--r);padding:12px 14px;box-shadow:var(--shadow);display:flex;align-items:center;gap:12px;cursor:pointer;border:1px solid transparent;text-align:left;width:100%}
 .row:active{border-color:var(--accent)}
 .row .body{flex:1;min-width:0}
+.wgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:3px 12px;margin-top:7px;font-size:12.5px;line-height:1.45}
+.wi{display:flex;gap:6px;min-width:0}.wi.full{grid-column:1/-1}
+.wk{flex:none;width:3.3em;color:var(--muted)}.wv{min-width:0;overflow-wrap:anywhere}.wv.no{color:var(--muted)}
+.frchip{display:flex;align-items:center;gap:8px;padding:5px 0}.frchip a{font-weight:600}.frchip small{color:var(--muted);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .t{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 名前が長くても注意ピルが「…」で隠れないよう、名前だけを省略しピルは必ず表示 */
 .row .t{display:flex;align-items:center;gap:6px}
@@ -738,7 +742,10 @@ function viewCompany(id){
   const c=S.companies[id]; if(!c){ $("#main").innerHTML=`<div class="empty">企業が見つかりません</div>`; return; }
   $("#title").innerHTML=`<span class="brand">受入企業</span>${esc(c.name)}`;
   const ws=workersOf(id); const act=ws.filter(isWork), pre=ws.filter(isPre), ret=ws.filter(w=>w.retired);
-  const wrow = w => `<button class="row" data-go="#/w/${encodeURIComponent(w.id)}"><div class="body"><div class="t"><span class="nm">${esc(w.name)}</span>${followPill(w.follow)}${flagPill("worker",w.id)}${entryPill(w)}${expiryPill(w)}</div><div class="s">${esc([w.kana,w.nationality,ageOf(w)?ageOf(w)+"歳":"",w.jp].filter(Boolean).join(" · "))}${w.entry?" · 入国 "+esc(w.entry):""}</div></div><div class="n">›</div></button>`;
+  // 所属の外国人の行：名前（太字）の下に、項目ごとに分けて出す。通称・特徴は個人のページで書く
+const sexJa = g => { const t=String(g||"").trim(); return (t==="男"||t==="女")? t+"性" : t; };
+const wInfo = (k,v,full) => `<div class="wi${full?" full":""}"><span class="wk">${k}</span><span class="wv${v?"":" no"}">${v? esc(v) : "—"}</span></div>`;
+const wrow = w => `<button class="row" data-go="#/w/${encodeURIComponent(w.id)}"><div class="body"><div class="t"><span class="nm">${esc(w.name)}</span>${followPill(w.follow)}${flagPill("worker",w.id)}${entryPill(w)}${expiryPill(w)}</div>${w.kana?`<div class="s">${esc(w.kana)}</div>`:""}<div class="wgrid">${wInfo("通称",w.nick)}${wInfo("年齢",(ageOf(w)?ageOf(w)+"歳":"")+(w.birth?"（"+w.birth+"）":""))}${wInfo("性別",sexJa(w.gender))}${wInfo("日本語",w.jp)}${wInfo("国",w.nationality)}${wInfo("入国",w.entry)}${wInfo("特徴",w.trait,true)}</div></div><div class="n">›</div></button>`;
   $("#main").innerHTML = `
     <div class="hero"><h2>${esc(c.name)}</h2><div class="sub">${esc([c.pref,c.city].filter(Boolean).join(" "))}${c.field?" · "+esc(c.field):""}${c.category?" · "+esc(c.category):""}</div>
       <div class="pills">${followPill(c.follow)}<span class="pill acc">在職 ${act.length}名</span>${pre.length?`<span class="pill pre">入国前 ${pre.length}名</span>`:""}${ret.length?`<span class="pill ret">退職 ${ret.length}名</span>`:""}${c.fee?`<span class="pill ok">支援費 ${esc(c.fee)}</span>`:""}</div>
@@ -1136,19 +1143,49 @@ function viewCompanyForm(c){
   const dc=$("#delC"); if(dc) dc.addEventListener("click", async ()=>{ if(workersOf(c.id).length){ alert("所属の外国人がいる企業は削除できません"); return; } if(confirm(`「${c.name}」を削除しますか？`)){ await call("deleteOwn","company",c.id); delete S.companies[c.id]; go("#/"); } });
 }
 
+// 個人のページの「人となり・つながり」：通称・特徴・仲がいい人（台帳の中の人とつなぐ）・社外のつながり
+function profSection(w){ const fr=(w.friends||[]).map(i=>S.workers[i]).filter(Boolean);
+  return `<section class="sec" id="profSec"><div class="sec-h"><h2>人となり・つながり</h2></div><div class="card">
+    <div id="profView">${kv("通称",w.nick||"—")}${kv("特徴",w.trait||"—")}
+      <div class="kv"><div class="k">仲がいい人</div><div class="v" id="frList">${fr.map(x=>`<div class="frchip"><a href="#/w/${encodeURIComponent(x.id)}">${esc(x.name)}</a><small>${esc(x.nick? "（"+x.nick+"）" : "")}${esc(String((S.companies[x.cid]||{}).name||""))}${x.retired?" · 退職":""}</small><button type="button" style="border:0;background:none;padding:4px 2px;color:var(--muted);font-size:12px;text-decoration:underline;cursor:pointer;flex:none" data-frx="${esc(x.id)}">外す</button></div>`).join("") || "—"}</div></div>
+      ${kv("社外のつながり",w.outer||"—")}
+      <div class="btns"><button class="btn" id="profEdit" type="button">通称・特徴・社外を書く</button><button class="btn" id="frAdd" type="button">＋ 仲がいい人をつなぐ</button></div>
+      <div class="f" id="frBox" hidden style="flex-direction:column;gap:8px;margin-top:10px"><label>台帳の中から探す<input id="frQ" placeholder="名前・フリガナ・通称で検索" autocomplete="off"></label><div class="list" id="frR"></div><div class="btns"><button class="btn ghost" id="frClose" type="button">閉じる</button></div></div>
+    </div><div id="profFormBox"></div>
+  </div></section>`; }
+function wireProf(w){ const need=()=>{ if(staff) return staff; toast("先に担当者を選んでください"); openStaff(true); return ""; };
+  $("#profEdit").addEventListener("click", ()=>{ const box=$("#profFormBox"); $("#profView").hidden=true;
+    box.innerHTML=`<div class="logedit f" style="display:flex;flex-direction:column;gap:10px"><label>通称（呼び名）<input id="pfNick" maxlength="40" value="${esc(w.nick||"")}" placeholder="例：エイさん" autocomplete="off"></label><label>特徴（ひとこと）<textarea id="pfTrait" maxlength="200" style="min-height:64px" placeholder="例：明るい。料理が得意。リーダー格"></textarea></label><label>社外のつながり（うちの支援先ではない人との関係）<textarea id="pfOuter" maxlength="500" style="min-height:80px" placeholder="例：同じ寮の○○さん（別の会社・ミャンマー）と仲がいい／姉が大阪で働いている"></textarea></label><div class="btns"><button class="btn primary" id="pfSave" type="button">保存する</button><button class="btn" id="pfCancel" type="button">やめる</button></div></div>`;
+    $("#pfTrait").value=w.trait||""; $("#pfOuter").value=w.outer||""; $("#pfNick").focus();
+    $("#pfCancel").addEventListener("click", ()=>{ box.innerHTML=""; $("#profView").hidden=false; });
+    $("#pfSave").addEventListener("click", async e=>{ const st=need(); if(!st) return; const b=e.currentTarget; b.disabled=true; b.textContent="保存中…";
+      try{ const r=await call("profSave", {id:w.id, nick:$("#pfNick").value, trait:$("#pfTrait").value, outer:$("#pfOuter").value, staff:st}); w.nick=r.nick; w.trait=r.trait; w.outer=r.outer; toast("保存しました"); render(); }
+      catch(err){ toast("保存に失敗: "+(err.message||err)); b.disabled=false; b.textContent="保存する"; } }); });
+  const link=async(x, on, b)=>{ const st=need(); if(!st) return; b.disabled=true;
+    try{ await call("profLink", {a:w.id, b:x.id, on, staff:st}); const upd=(p,q)=>{ const l=(p.friends||[]).filter(i=>i!==q.id); if(on) l.push(q.id); p.friends=l; }; upd(w,x); upd(x,w); toast(on? x.name+" さんとつなぎました" : "つながりを外しました"); render(); }
+    catch(err){ toast("保存に失敗: "+(err.message||err)); b.disabled=false; } };
+  const box=$("#frBox"); const openBox=on=>{ box.hidden=!on; box.classList.toggle("logedit", on); if(on) $("#frQ").focus(); else { $("#frQ").value=""; $("#frR").innerHTML=""; } };
+  $("#frAdd").addEventListener("click", ()=>openBox(true)); $("#frClose").addEventListener("click", ()=>openBox(false));
+  const nz=t=>String(t||"").toLowerCase().split(" ").join("").split("　").join("");
+  $("#frQ").addEventListener("input", e=>{ const k=nz(e.target.value); const r=k? Object.values(S.workers).filter(x=>x.id!==w.id && !x.moved && !(w.friends||[]).includes(x.id) && (nz(x.name).includes(k)||nz(x.kana).includes(k)||nz(x.nick).includes(k))).slice(0,8) : [];
+    $("#frR").innerHTML=r.map((x,i)=>`<button type="button" class="row" data-frp="${i}"><div class="body"><div class="t"><span class="nm">${esc(x.name)}</span></div><div class="s">${esc([x.nick? "通称 "+x.nick : "", String((S.companies[x.cid]||{}).name||""), x.retired?"退職":""].filter(Boolean).join(" · "))}</div></div></button>`).join("") || (k? `<div class="empty" style="padding:6px 0">見つかりません（台帳にいない人は「社外のつながり」に書いてください）</div>` : "");
+    $("#frR").querySelectorAll("[data-frp]").forEach(b=>b.addEventListener("click", ()=>link(r[Number(b.dataset.frp)], true, b))); });
+  document.querySelectorAll("#frList [data-frx]").forEach(b=>b.addEventListener("click", ()=>{ if(!b.dataset.sure){ b.dataset.sure="1"; b.textContent="もう一度で外す"; return; } const x=S.workers[b.dataset.frx]; if(x) link(x, false, b); }));
+}
 function viewWorker(id){
   const w=S.workers[id]; if(!w){ $("#main").innerHTML=`<div class="empty">見つかりません</div>`; return; }
   const c=S.companies[w.cid]||{name:"(企業未設定)"};
   $("#title").innerHTML=`<span class="brand">${esc(c.name)}</span>${esc(w.name)}`;
   const n=exDays(w);
   $("#main").innerHTML=`
-    <div class="hero"><div class="wphoto" id="wphoto"></div><h2>${esc(w.name)}</h2><div class="sub">${esc([w.kana,w.nationality,w.gender,ageOf(w)?ageOf(w)+"歳":""].filter(Boolean).join(" · "))}</div>
+    <div class="hero"><div class="wphoto" id="wphoto"></div><h2>${esc(w.name)}</h2><div class="sub">${esc([w.nick?"通称 "+w.nick:"",w.kana,w.nationality,w.gender,ageOf(w)?ageOf(w)+"歳":""].filter(Boolean).join(" · "))}</div>
       <div class="pills">${followPill(w.follow)}${entryPill(w)}${w.prevCid?`<span class="pill acc">転職（前：${esc((S.companies[w.prevCid]||{}).name||"")}）</span>`:""}${w.retired?`<span class="pill ret">退職${w.retireDate?" "+esc(w.retireDate):""}</span>`:w.pending?`<span class="pill warn">退職予定${w.retireDate?" "+esc(w.retireDate):""}</span>`:(isPre(w)?`<span class="pill pre">入国前</span>`:`<span class="pill ok">在職中</span>`)}${w.jp?`<span class="pill acc">${esc(w.jp)}</span>`:""}${applying(w)&&!w.retired?'<span class="pill acc">申請中</span>':""}${n!==null&&!w.retired?(n<0?`<span class="pill crit">在留期限切れ</span>`:n<=90?`<span class="pill warn">在留期限まで${n}日</span>`:w.expiryUpdated?`<span class="pill ok">期限更新済（こちら入力）</span>`:""):""}</div>
       <div class="btns">${telBtn(w.tel)}${mapBtn(w.address)}<button class="btn" id="editW">${w.src==="own"?"情報を編集":"補足メモ・状態"}</button><button class="btn" data-go="#/c/${encodeURIComponent(w.cid)}">企業ページへ</button></div>
     </div>
     ${(()=>{ const f=entryFollow(w); return f&&!f.done? `<div class="banner ef">🛬 入国から${f.days}日。<b>${esc(f.label)}</b>の声かけ時期です。不安や困りごとを聞いて、対応履歴を追加すると通知が消えます。</div>` : ""; })()}
     ${flagSection("worker", w)}
     ${lineSection("worker", w)}
+    ${profSection(w)}
     <section class="sec"><div class="sec-h"><h2>基本情報${w.src==="ref"?"（Linola表より・参照のみ）":""}</h2></div><div class="card">
       ${kv("受入企業",c.name)}${kv("国籍",w.nationality)}${kv("送出機関",w.agency)}${kv("分野",w.field)}${kv("生年月日",w.birth,true)}${kv("日本語",w.jp)}${kv("電話",w.tel,true)}${kv("住所",w.address)}
     </div></section>
@@ -1156,7 +1193,7 @@ function viewWorker(id){
       ${kv("在留カード",w.cardNo+(w.origCardNo?"\n（Linola表: "+w.origCardNo+"）":""),true)}${kv("有効期限",w.expiry+(w.expiryUpdated?"\n（Linola表: "+(w.origExpiry||"—")+"）":""),true)}${kv("入国日",w.entry,true)}${kv("申請日",w.applyDate,true)}${kv("申請番号",w.applyNo,true)}${kv("支援費",w.fee,true)}${kv("補足メモ",w.memo)}
     </div></section>
     ${logSection("worker", l=>l.wid===id, w)}`;
-  wire(); wireLogs({type:"worker", cid:w.cid, cname:c.name, wid:id, wname:w.name}, w); wireFlags("worker", w); wireLine("worker", w);
+  wire(); wireLogs({type:"worker", cid:w.cid, cname:c.name, wid:id, wname:w.name}, w); wireFlags("worker", w); wireLine("worker", w); wireProf(w);
   $("#editW").addEventListener("click", ()=> w.src==="own" ? viewWorkerForm(w, w.cid) : viewMemoForm(w,"worker"));
   const ph=$("#wphoto"); const PH_TTL=6*60*60*1000; S.photos=S.photos||{};
   if(w.src==="ref" && w.category){ const c0=S.photos[id];
