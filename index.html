@@ -155,6 +155,10 @@ body{overflow-x:clip;max-width:100%;overscroll-behavior-x:none}
 .row{background:var(--surface);border-radius:var(--r);padding:12px 14px;box-shadow:var(--shadow);display:flex;align-items:center;gap:12px;cursor:pointer;border:1px solid transparent;text-align:left;width:100%}
 .row:active{border-color:var(--accent)}
 .row .body{flex:1;min-width:0}
+.whead{display:flex;gap:10px;align-items:center}.whb{flex:1;min-width:0}
+.wth{flex:none;width:42px;height:42px;border-radius:10px;background:var(--surface2);overflow:hidden;display:grid;place-items:center;font-size:17px;color:var(--muted)}
+.wth img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}
+.wg1{grid-template-columns:minmax(0,1fr)!important;margin:6px 0 10px;font-size:13px!important}.wg1 .wk{width:4.4em}
 .wgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:3px 12px;margin-top:7px;font-size:12.5px;line-height:1.45}
 .wi{display:flex;gap:6px;min-width:0}.wi.full{grid-column:1/-1}
 .wk{flex:none;width:3.3em;color:var(--muted)}.wv{min-width:0;overflow-wrap:anywhere}.wv.no{color:var(--muted)}
@@ -749,7 +753,7 @@ function viewCompany(id){
   // 所属の外国人の行：名前（太字）の下に、項目ごとに分けて出す。通称・特徴は個人のページで書く
 const sexJa = g => { const t=String(g||"").trim(); return (t==="男"||t==="女")? t+"性" : t; };
 const wInfo = (k,v,full) => `<div class="wi${full?" full":""}"><span class="wk">${k}</span><span class="wv${v?"":" no"}">${v? esc(v) : "—"}</span></div>`;
-const wrow = w => `<button class="row" data-go="#/w/${encodeURIComponent(w.id)}"><div class="body"><div class="t"><span class="nm">${esc(w.name)}</span>${followPill(w.follow)}${flagPill("worker",w.id)}${entryPill(w)}${expiryPill(w)}</div>${w.kana?`<div class="s">${esc(w.kana)}</div>`:""}<div class="wgrid">${wInfo("通称",w.nick)}${wInfo("年齢",(ageOf(w)?ageOf(w)+"歳":"")+(w.birth?"（"+w.birth+"）":""))}${wInfo("性別",sexJa(w.gender))}${wInfo("日本語",w.jp)}${wInfo("国",w.nationality)}${wInfo("入国",w.entry)}${wInfo("特徴",w.trait,true)}</div></div><div class="n">›</div></button>`;
+const wrow = w => `<button class="row" data-go="#/w/${encodeURIComponent(w.id)}"><div class="body"><div class="whead"><span class="wth" data-ph="${esc(w.id)}">${thumbHtml(w)}</span><div class="whb"><div class="t"><span class="nm">${esc(w.name)}</span>${followPill(w.follow)}${flagPill("worker",w.id)}${entryPill(w)}${expiryPill(w)}</div>${w.kana?`<div class="s">${esc(w.kana)}</div>`:""}</div></div><div class="wgrid">${wInfo("通称",w.nick)}${wInfo("年齢",(ageOf(w)?ageOf(w)+"歳":"")+(w.birth?"（"+w.birth+"）":""))}${wInfo("性別",sexJa(w.gender))}${wInfo("日本語",w.jp)}${wInfo("国",w.nationality)}${wInfo("入国",w.entry)}${wInfo("特徴",w.trait,true)}</div></div><div class="n">›</div></button>`;
   $("#main").innerHTML = `
     <div class="hero"><h2>${esc(c.name)}</h2><div class="sub">${esc([c.pref,c.city].filter(Boolean).join(" "))}${c.field?" · "+esc(c.field):""}${c.category?" · "+esc(c.category):""}</div>
       <div class="pills">${followPill(c.follow)}<span class="pill acc">在職 ${act.length}名</span>${pre.length?`<span class="pill pre">入国前 ${pre.length}名</span>`:""}${ret.length?`<span class="pill ret">退職 ${ret.length}名</span>`:""}${c.fee?`<span class="pill ok">支援費 ${esc(c.fee)}</span>`:""}</div>
@@ -768,7 +772,7 @@ const wrow = w => `<button class="row" data-go="#/w/${encodeURIComponent(w.id)}"
       ${ret.length?`<div class="wgroup">退職者</div>${ret.map(wrow).join("")}`:""}</div>
     </section>
     ${logSection("company", l=>l.cid===id, c)}`;
-  wire(); wireLogs({type:"company", cid:id, cname:c.name, wid:"", wname:""}, c); wireFlags("company", c); wireLine("company", c);
+  wire(); wireLogs({type:"company", cid:id, cname:c.name, wid:"", wname:""}, c); wireFlags("company", c); wireLine("company", c); thumbsLoad();
   $("#mainSel").addEventListener("change", async e=>{ const v=e.target.value; if(!staff){ toast("先に担当者を選んでください"); e.target.value=c.main||""; openStaff(true); return; } e.target.disabled=true;
     try{ await call("setMain",{cid:id,cname:c.name,main:v,staff}); c.main=v; patchCache(k=>{ const t=(k.companies||[]).find(x=>x.id===id); if(t) t.main=v; }); toast(v?`メイン担当：${v}`:"メイン担当を外しました"); render(); }
     catch(err){ toast("保存に失敗: "+(err.message||err)); e.target.value=c.main||""; e.target.disabled=false; } });
@@ -1147,6 +1151,22 @@ function viewCompanyForm(c){
   const dc=$("#delC"); if(dc) dc.addEventListener("click", async ()=>{ if(workersOf(c.id).length){ alert("所属の外国人がいる企業は削除できません"); return; } if(confirm(`「${c.name}」を削除しますか？`)){ await call("deleteOwn","company",c.id); delete S.companies[c.id]; go("#/"); } });
 }
 
+// 個人のページの上の箱：名前の下に、項目ごとに分けて出す
+const sexJ = g => { const t=String(g||"").trim(); return (t==="男"||t==="女")? t+"性" : t; };
+const wIt = (k,v) => `<div class="wi"><span class="wk">${k}</span><span class="wv${v?"":" no"}">${v? esc(v) : "—"}</span></div>`;
+// 顔写真の小さい版（会社のページの行に出す）。まとめて取り寄せ、台帳を開いている間は覚えておく（6時間）。押すと大きく見られる
+const TH_TTL=6*60*60*1000;
+const thumbOf = id => { const t=(S.thumbs||{})[id]; return t && Date.now()-t.t<TH_TTL ? t.u : null; };
+const thumbHtml = w => { const u=thumbOf(w.id); return u? `<img src="${esc(u)}" alt="">` : "👤"; };
+let thumbBusy=false;
+async function thumbsLoad(){ if(thumbBusy) return; S.thumbs=S.thumbs||{}; const need=[...document.querySelectorAll("#main [data-ph]")].map(e=>S.workers[e.dataset.ph]).filter(w=>w && w.src==="ref" && w.category && thumbOf(w.id)===null); if(!need.length) return; thumbBusy=true;
+  try{ for(let i=0;i<need.length;i+=12){ const part=need.slice(i,i+12); const r=await call("getPhotos", {items:part.map(w=>({id:w.id, sheet:w.category, name:w.name, birth:w.birth}))});
+      part.forEach(w=>{ const u=(r&&r[w.id])||""; S.thumbs[w.id]={u, t:Date.now()}; if(!u) return; const el=[...document.querySelectorAll("#main [data-ph]")].find(x=>x.dataset.ph===w.id); if(el) el.innerHTML=`<img src="${esc(u)}" alt="">`; }); } }
+  catch(e){} finally{ thumbBusy=false; } }
+document.addEventListener("click", e=>{ const t=e.target.closest? e.target.closest(".wth") : null; if(!t) return; const im=t.querySelector("img"); if(!im) return; e.preventDefault(); e.stopPropagation();
+  const lb=document.createElement("div"); lb.className="lb"; const big=document.createElement("img"); big.src=im.src; big.alt=""; lb.appendChild(big); lb.addEventListener("click", ()=>lb.remove()); document.body.appendChild(lb);
+  const id=t.dataset.ph, w=S.workers[id]; if(!w) return; S.photos=S.photos||{}; const c0=S.photos[id]; if(c0 && Date.now()-c0.t<TH_TTL){ big.src=c0.u; return; }
+  call("getPhoto", {sheet:w.category, name:w.name, birth:w.birth}).then(u=>{ if(u){ S.photos[id]={u, t:Date.now()}; if(lb.isConnected) big.src=u; } }).catch(()=>{}); }, true);
 // 個人のページの「人となり・社外関係」：通称・特徴と、社外関係（相手・カテゴリー・コメント）。相手は台帳の中の人（つなぐと相手のページにも出る）か、台帳にいない人（名前を書く）
 const REL_CATS=["友人","交際","交流","親族","完全Linola外"];
 const relList = w => (w.rels||[]).map(r=>({x:S.workers[r.wid], cat:r.cat||"", note:r.note||""})).filter(e=>e.x).concat((w.outs||[]).map(o=>({eid:o.eid, name:o.name||"", cat:o.cat||"", note:o.note||""})));
@@ -1196,7 +1216,7 @@ function viewWorker(id){
   $("#title").innerHTML=`<span class="brand">${esc(c.name)}</span>${esc(w.name)}`;
   const n=exDays(w);
   $("#main").innerHTML=`
-    <div class="hero"><div class="wphoto" id="wphoto"></div><h2>${esc(w.name)}</h2><div class="sub">${esc([w.nick?"通称 "+w.nick:"",w.kana,w.nationality,w.gender,ageOf(w)?ageOf(w)+"歳":""].filter(Boolean).join(" · "))}</div>
+    <div class="hero"><div class="wphoto" id="wphoto"></div><h2>${esc(w.name)}</h2><div class="wgrid wg1">${wIt("通称",w.nick)}${wIt("フリガナ",w.kana)}${wIt("年齢",(ageOf(w)?ageOf(w)+"歳":"")+(w.birth?"（"+w.birth+"）":""))}${wIt("性別",sexJ(w.gender))}${wIt("国",w.nationality)}${wIt("日本語",w.jp)}</div>
       <div class="pills">${followPill(w.follow)}${entryPill(w)}${w.prevCid?`<span class="pill acc">転職（前：${esc((S.companies[w.prevCid]||{}).name||"")}）</span>`:""}${w.retired?`<span class="pill ret">退職${w.retireDate?" "+esc(w.retireDate):""}</span>`:w.pending?`<span class="pill warn">退職予定${w.retireDate?" "+esc(w.retireDate):""}</span>`:(isPre(w)?`<span class="pill pre">入国前</span>`:`<span class="pill ok">在職中</span>`)}${w.jp?`<span class="pill acc">${esc(w.jp)}</span>`:""}${applying(w)&&!w.retired?'<span class="pill acc">申請中</span>':""}${n!==null&&!w.retired?(n<0?`<span class="pill crit">在留期限切れ</span>`:n<=90?`<span class="pill warn">在留期限まで${n}日</span>`:w.expiryUpdated?`<span class="pill ok">期限更新済（こちら入力）</span>`:""):""}</div>
       <div class="btns">${telBtn(w.tel)}${mapBtn(w.address)}<button class="btn" id="editW">${w.src==="own"?"情報を編集":"補足メモ・状態"}</button><button class="btn" data-go="#/c/${encodeURIComponent(w.cid)}">企業ページへ</button></div>
     </div>
