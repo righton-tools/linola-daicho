@@ -314,7 +314,7 @@ form.f{display:flex;flex-direction:column;gap:10px;padding:12px 0}
 "use strict";
 const $ = (s, el=document) => el.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const KINDS = ["訪問","電話","面談","書類","入管","生活支援","その他"];
+const KINDS = ["訪問","電話","Zoom","面談","書類","入管","生活支援","その他"];
 const S = { companies:{}, workers:{}, logs:{}, ready:false, refreshedAt:"", busy:false };
 let staff = "";
 try { staff = localStorage.getItem("linola.staff") || ""; } catch(e){}
