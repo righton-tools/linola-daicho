@@ -2,7 +2,6 @@
   "name": "Linola 支援台帳",
   "short_name": "支援台帳",
   "description": "特定技能 支援管理（ライトオン／Linola）",
-  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
