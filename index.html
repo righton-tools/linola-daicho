@@ -60,7 +60,7 @@ body{overflow-x:clip;max-width:100%;overscroll-behavior-x:none}
 .staff{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
 .dot.on{background:var(--ok)}.dot.local{background:var(--warn)}
-.ptr{position:fixed;top:10px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-size:12px;padding:6px 12px;border-radius:999px;opacity:0;z-index:30;pointer-events:none;transition:opacity .15s}
+.ptr{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-size:12px;padding:6px 12px;border-radius:999px;opacity:0;z-index:30;pointer-events:none;transition:opacity .15s}
 #refreshBtn{padding:5px 9px;font-size:16px;line-height:1;max-width:none}
 #refreshBtn.spin{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -322,7 +322,7 @@ form.f{display:flex;flex-direction:column;gap:10px;padding:12px 0}
 .wgroup{margin-top:10px;font-size:12px;color:var(--muted);letter-spacing:.06em}
 .tabs{display:flex;gap:6px;padding:8px 14px;margin-bottom:-8px;position:sticky;top:env(safe-area-inset-top);z-index:5;background:var(--bg)}
 header.top{position:relative}
-body::before{content:"";position:fixed;top:0;left:0;right:0;height:calc(env(safe-area-inset-top) + 1px);background:var(--bg);z-index:6;pointer-events:none}
+.sbar{position:fixed;top:0;left:0;right:0;height:calc(env(safe-area-inset-top) + 1px);background-color:var(--bg);z-index:6;pointer-events:none}
 .tabs button{flex:1;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px;font-size:13.5px;font-weight:600;cursor:pointer;color:var(--ink2)}
 .tabs button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .pstep{padding:10px 0;border-bottom:1px solid var(--line)}
@@ -346,6 +346,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:calc(env(safe
 </style>
 </head>
 <body>
+<div class="sbar" aria-hidden="true"></div>
 <div class="app">
   <header class="top">
     <button class="back" id="back" aria-label="戻る">‹</button>
@@ -899,7 +900,7 @@ function updateNewsBadge(){
 }
 function newsBar(){ const u=S.ready?unreadNews().length:0; return u? `<button type="button" class="newsbar">📰 新着ニュース ${u}件<span class="go">タップして確認 ›</span></button>` : ""; }
 // ---------- 画面の自動入れ替え（新しい画面が出たら、開き直さなくても新しくなる。入力中は入れ替えない） ----------
-const BUILD = "20261211h";
+const BUILD = "20261211i";
 async function checkBuild(){
   try{
     if(document.hidden) return;
