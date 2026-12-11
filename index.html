@@ -193,6 +193,7 @@ body{overflow-x:clip;max-width:100%;overscroll-behavior-x:none}
 .wth{flex:none;width:42px;height:42px;border-radius:10px;background:var(--surface2);overflow:hidden;display:grid;place-items:center;font-size:17px;color:var(--muted)}
 .wth img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}
 .wg1{grid-template-columns:minmax(0,1fr)!important;margin:6px 0 10px;font-size:13px!important}.wg1 .wk{width:4.4em}
+.pk1{display:inline-flex;align-items:center;gap:6px;margin:2px 10px 2px 0}.pkx{border:0;background:none;color:var(--muted);font-size:12px;text-decoration:underline;cursor:pointer;padding:2px}.pkh{font-size:12px;color:var(--muted);margin-top:4px;font-weight:400}
 .wgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:3px 12px;margin-top:7px;font-size:12.5px;line-height:1.45}
 .wi{display:flex;gap:6px;min-width:0}.wi.full{grid-column:1/-1}
 .wk{flex:none;width:3.3em;color:var(--muted)}.wv{min-width:0;overflow-wrap:anywhere}.wv.no{color:var(--muted)}
@@ -964,7 +965,7 @@ function viewTT(){
   const due=ttDue();
   $("#main").innerHTML=`${ttStale()}
     <div class="banner info">TimeTreeの予定（【支援】【対応】【入国】【企面】【外面】）のうち、終わったのに対応履歴がまだのものです。会社を開いて履歴を入れると消えます。</div>
-    <div class="card">${due.map((x,i)=>`<div class="ttrow"><div class="t"><span class="pill tt">${esc(x.mark)}</span> ${x.unk?"（会社を選んでください）":esc(x.cname)+(x.mk?` <span class="pill mk">見込み客</span>`:"")}</div><div class="d">予定の日：${esc(ttDay(x.date))}</div>
+    <div class="card">${due.map((x,i)=>`<div class="ttrow"><div class="t"><span class="pill tt">${esc(x.mark)}</span> ${x.unk?"（会社を選んでください）":esc(x.cname)+(x.mk?` <span class="pill mk">見込み客</span>`:"")}</div><div class="d">予定の日：${esc(ttDay(x.date))}${x.n>1?` ・ ${x.n}社の予定（会社ごとに履歴が要ります）`:""}</div>
       <div class="btns">${x.unk?`<button class="btn primary" type="button" data-ttgo="#/fix/${encodeURIComponent(x.id)}">会社を選ぶ</button>`:`<button class="btn primary" type="button" data-ttgo="#/${x.mk?"m":"c"}/${encodeURIComponent(x.cid)}">履歴を入れる ›</button><button class="btn" type="button" data-ttgo="#/fix/${encodeURIComponent(x.id)}">会社がちがう</button>`}<button class="btn" type="button" data-ttx="${i}">中止・記録不要</button></div></div>`).join("") || `<div class="empty">履歴がまだの予定はありません</div>`}</div>
     <div class="empty" style="font-size:12px"><a href="#/fix">呼び名・中止した予定・通知の設定</a></div>`;
   document.querySelectorAll("[data-ttx]").forEach(b=>b.addEventListener("click", ()=>{ const x=due[Number(b.dataset.ttx)]; ttCancelAsk(x, `【${x.mark}】${x.unk?"会社未設定":x.cname} ${ttDay(x.date)}`); }));
@@ -1001,11 +1002,15 @@ function ttFixWire(){
     </div></section>`;
   const ban=$("#main .banner"); if(top && ban) ban.insertAdjacentHTML("afterend", top); $("#main").insertAdjacentHTML("beforeend", bottom);
   // --- どの会社？ ---
-  let cur=null, pick=null; const nk=s=>String(s||"").toLowerCase().split(" ").join("").split("　").join("");
+  let cur=null, picks=[], alias0="", cut=false; const nk=s=>String(s||"").toLowerCase().split(" ").join("").split("　").join("");
   const cands=()=>Object.values(S.companies).map(c=>({id:c.id, name:String(c.name).replace(/ +/g," "), sub:[c.pref,c.city].filter(Boolean).join(" ")+" · 在職"+workersOf(c.id).filter(w=>!w.retired).length+"名"})).concat(mkOpen().map(p=>({id:p.id, name:p.name, mk:1, sub:"見込み客（内定前の会社）"})));
-  const setPick=x=>{ pick=x; $("#tfp").innerHTML = x ? `選択中：<b>${esc(x.name)}</b>${x.isNew?"（見込み客として新しく登録します）":x.mk?"（見込み客）":""}` : "未選択"; };
-  const openForm=x=>{ cur=x; setPick(null); const f=$("#tf"); f.hidden=false; $("#tfh").textContent=`【${x.mark}】${x.title||""}（${ttDay(x.date)}）は、どの会社の予定ですか？${x.cname?` いまは「${x.cname}」になっています。`:""}`;
-    const w=String(x.title||"").split(" "); $("#tfa").value = w.length>1 ? w[0] : ""; $("#tfn").value = w[0]||"";
+  // 会社は2社以上選べる（続けて選ぶと足される。「外す」で外せる）。新しく登録する見込み客は1社まで
+  const drawPick=()=>{ $("#tfp").innerHTML = picks.length ? "選択中："+picks.map((p,i)=>`<span class="pk1"><b>${esc(p.name)}</b>${p.isNew?"（見込み客として新しく登録します）":p.mk?"（見込み客）":""}<button type="button" class="pkx" data-pkx="${i}">外す</button></span>`).join("")+`<div class="pkh">${picks.length>1? picks.length+"社の予定として覚えます。催促は会社ごとに出て、会社ごとに履歴が要ります。" : "2社以上の予定なら、続けてもう1社選ぶと足せます。"}</div>` : "未選択";
+    $("#tfp").querySelectorAll("[data-pkx]").forEach(b=>b.addEventListener("click", ()=>{ picks.splice(Number(b.dataset.pkx),1); drawPick(); }));
+    const ta=$("#tfa"); if(picks.length>1 && alias0 && ta.value===alias0){ ta.value=""; cut=true; } else if(picks.length<2 && cut && !ta.value){ ta.value=alias0; cut=false; } };
+  const setPick=x=>{ if(!x) picks=[]; else if(x.isNew) picks=picks.filter(p=>!p.isNew).concat([x]); else if(!picks.some(p=>p.id===x.id)) picks.push(x); drawPick(); };
+  const openForm=x=>{ cur=x; setPick(null); const f=$("#tf"); f.hidden=false; $("#tfh").textContent=`【${x.mark}】${x.title||""}（${ttDay(x.date)}）は、どの会社の予定ですか？${x.cname?` いまは「${x.all||x.cname}」になっています。`:""}`;
+    const w=String(x.title||"").split(" "); alias0 = w.length>1 ? w[0] : ""; cut=false; $("#tfa").value = alias0; $("#tfn").value = w[0]||"";
     const cs=(x.cand||[]); $("#tfc").innerHTML=cs.map((c,i)=>`<button class="btn" type="button" data-ttc="${i}">${esc(String(c.name).replace(/ +/g," "))}${c.mk?"（見込み客）":""}</button>`).join("");
     $("#tfc").querySelectorAll("[data-ttc]").forEach(b=>b.addEventListener("click", ()=>setPick(cs[Number(b.dataset.ttc)])));
     f.scrollIntoView({behavior:"smooth",block:"center"}); };
@@ -1017,9 +1022,9 @@ function ttFixWire(){
     document.querySelectorAll("[data-ttqx]").forEach(b=>b.addEventListener("click", ()=>{ const x=unk[Number(b.dataset.ttqx)]; ttCancelAsk(x, `【${x.mark}】${x.title||""} ${ttDay(x.date)}`); }));
     $("#tfx").addEventListener("click", ()=>{ $("#tf").hidden=true; cur=null; if(want) go("#/fix"); });
     $("#tfnb").addEventListener("click", ()=>{ const nm=($("#tfn").value||"").trim(); if(!nm){ toast("会社名を入れてください"); return; } setPick({id:"", name:nm, isNew:true}); });
-    $("#tf").addEventListener("submit", async e=>{ e.preventDefault(); const key=ttKeyOr(); if(!key) return; if(!cur||!pick){ toast("会社を選んでください"); return; }
+    $("#tf").addEventListener("submit", async e=>{ e.preventDefault(); const key=ttKeyOr(); if(!key) return; if(!cur||!picks.length){ toast("会社を選んでください"); return; }
       const btn=e.target.querySelector("button[type=submit]"); btn.disabled=true; btn.textContent="保存中…";
-      try{ await call("ttAssign", key, Object.assign({id:cur.id, cid:pick.id, alias:($("#tfa").value||"").trim()}, pick.isNew?{newName:pick.name}:{})); toast("覚えました"); if(want) location.hash="#/fix"; await load(true); }
+      try{ const nw=picks.find(p=>p.isNew), ids=picks.filter(p=>!p.isNew).map(p=>p.id); await call("ttAssign", key, Object.assign({id:cur.id, cid:ids[0]||"", cids:ids, alias:($("#tfa").value||"").trim()}, nw?{newName:nw.name}:{})); toast("覚えました"); if(want) location.hash="#/fix"; await load(true); }
       catch(err){ toast("保存に失敗: "+(err.message||err)); btn.disabled=false; btn.textContent="この会社にする"; } });
     if(fixIt) openForm(fixIt);
   }
