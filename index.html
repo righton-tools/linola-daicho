@@ -320,7 +320,8 @@ form.f{display:flex;flex-direction:column;gap:10px;padding:12px 0}
 .ov .note{margin:4px 0 0;font-size:12.5px;color:var(--muted)}
 .kindtag{font-family:var(--mono);font-size:11px;background:var(--surface2);border-radius:5px;padding:1px 6px}
 .wgroup{margin-top:10px;font-size:12px;color:var(--muted);letter-spacing:.06em}
-.tabs{display:flex;gap:6px;padding:8px 14px 0}
+.tabs{display:flex;gap:6px;padding:8px 14px;margin-bottom:-8px;position:sticky;top:env(safe-area-inset-top);z-index:5;background:var(--bg)}
+header.top{position:relative}
 .tabs button{flex:1;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px;font-size:13.5px;font-weight:600;cursor:pointer;color:var(--ink2)}
 .tabs button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .pstep{padding:10px 0;border-bottom:1px solid var(--line)}
@@ -895,7 +896,7 @@ function updateNewsBadge(){
 }
 function newsBar(){ const u=S.ready?unreadNews().length:0; return u? `<button type="button" class="newsbar">📰 新着ニュース ${u}件<span class="go">タップして確認 ›</span></button>` : ""; }
 // ---------- 画面の自動入れ替え（新しい画面が出たら、開き直さなくても新しくなる。入力中は入れ替えない） ----------
-const BUILD = "20261211e";
+const BUILD = "20261211f";
 async function checkBuild(){
   try{
     if(document.hidden) return;
