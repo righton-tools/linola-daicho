@@ -322,7 +322,7 @@ form.f{display:flex;flex-direction:column;gap:10px;padding:12px 0}
 .wgroup{margin-top:10px;font-size:12px;color:var(--muted);letter-spacing:.06em}
 .tabs{display:flex;gap:6px;padding:8px 14px;margin-bottom:-8px;position:sticky;top:env(safe-area-inset-top);z-index:5;background:var(--bg)}
 header.top{position:relative}
-body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--bg);z-index:6;pointer-events:none}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:calc(env(safe-area-inset-top) + 1px);background:var(--bg);z-index:6;pointer-events:none}
 .tabs button{flex:1;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px;font-size:13.5px;font-weight:600;cursor:pointer;color:var(--ink2)}
 .tabs button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .pstep{padding:10px 0;border-bottom:1px solid var(--line)}
@@ -390,17 +390,18 @@ function applyData(d, fromCache){
   S.followLog=d.followLog||[]; S.refreshedAt=d.refreshedAt; S.fromCache=!!fromCache; S.ready=true; if(!fromCache) S.lastFetch=Date.now(); S.staffList=d.staffList||[]; S.flags=d.flags||[]; S.pre={}; (d.pre||[]).forEach(p=>S.pre[p.id]=p); S.preCands=d.preCands||[]; S.preSteps=d.preSteps||S.preSteps||[]; S.news=d.news||{items:[],seen:{}}; S.links=d.links||[]; S.orphans=d.orphans||[]; S.aliases=d.aliases||[]; S.tt=d.tt||null; S.mikomi={}; (d.mikomi||[]).forEach(p=>S.mikomi[p.id]=p); setTimeout(updateNewsBadge,0);
   if(!staff && !S.pickerShown){ S.pickerShown=true; setTimeout(()=>openStaff(true),0); }
 }
-async function load(silent, fresh){
+async function load(silent, fresh, auto){
   if(!silent && !S.ready){
     try{ const c=JSON.parse(localStorage.getItem("linola.cache")||"null"); if(c && c.companies){ applyData(c, true); } }catch(e){}
     render();
   }
   setDot("sync");
   try{
+    const wasReady=S.ready;
     const [d] = await Promise.all([fresh? call("getAll", {fresh:1}) : call("getAll"), resolveKey()]);
     applyData(d, false);
     try{ localStorage.setItem("linola.cache", JSON.stringify(d)); }catch(e){}
-    setDot("on"); render(); loadReport(!!fresh).catch(()=>{});
+    setDot("on"); if(auto && wasReady && busyInput()) S.pendingRender=true; else render(); loadReport(!!fresh).catch(()=>{});
   }catch(e){ setDot("err"); toast("読み込みに失敗: "+(e.message||e)); if(!S.ready){ $("#main").innerHTML=`<div class="empty">読み込みに失敗しました<br><button class="btn" onclick="location.reload()">再読み込み</button></div>`; } }
 }
 function setDot(st){ const d=$("#dot"); d.className="dot "+(st==="on"?"on":st==="sync"?"local":""); d.title = st==="on"?"サーバーと同期済み":st==="sync"?"同期中…":"同期エラー"; }
@@ -467,10 +468,10 @@ $("#staffBtn").addEventListener("click", ()=>openStaff(false));
 const formDirty=()=>{ if([...document.querySelectorAll("#main .picked")].some(e=>e.offsetParent && e.textContent.trim()!=="未選択")) return true;
   return [...document.querySelectorAll("#main form input, #main form textarea, #main form select, #main .f input, #main .f textarea, #main .f select")].some(e=>{ if(e.disabled || !e.offsetParent) return false; if(e.type==="checkbox"||e.type==="radio") return e.checked!==e.defaultChecked; if(e.tagName==="SELECT"){ const d=[...e.options].findIndex(o=>o.defaultSelected); return e.selectedIndex!==(d<0?0:d); } return e.value!==e.defaultValue; }); };
 const busyInput=()=>{ if(document.querySelector(".logedit,#fform[data-open],#tf:not([hidden])") || formDirty()) return true; const a=document.activeElement; return !!(a && (a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.tagName==="SELECT")); };
-async function refresh(manual){ if(S.loading) return; if(!manual && busyInput()) return; S.loading=true; const b=$("#refreshBtn"); b.classList.add("spin"); try{ await load(true, manual); if(manual) toast("最新に更新しました"); } finally { S.loading=false; b.classList.remove("spin"); } }
+async function refresh(manual){ if(S.loading) return; if(!manual && busyInput()) return; S.loading=true; const b=$("#refreshBtn"); b.classList.add("spin"); try{ await load(true, manual, !manual); if(manual) toast("最新に更新しました"); } finally { S.loading=false; b.classList.remove("spin"); } }
 $("#refreshBtn").addEventListener("click", ()=>refresh(true));
 document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible" && Date.now()-(S.lastFetch||0)>60000) refresh(false); });
-setInterval(()=>{ if(document.visibilityState==="visible" && Date.now()-(S.lastFetch||0)>60000) refresh(false); }, 20000);
+setInterval(()=>{ if(S.pendingRender && !busyInput()){ S.pendingRender=false; render(); } if(document.visibilityState==="visible" && Date.now()-(S.lastFetch||0)>60000) refresh(false); }, 20000);
 let ptrY=null; const ptr=document.createElement("div"); ptr.className="ptr"; ptr.textContent="↓ 引っぱって更新"; document.body.appendChild(ptr);
 document.addEventListener("touchstart", e=>{ ptrY = (window.scrollY<=0 && !busyInput()) ? e.touches[0].clientY : null; ptr.dataset.go=""; }, {passive:true});
 document.addEventListener("touchmove", e=>{ if(ptrY===null) return; const d=e.touches[0].clientY-ptrY; if(d>20){ ptr.style.opacity=String(Math.min(1,(d-20)/60)); const go=d>90; ptr.textContent = go ? "↑ 離して更新" : "↓ 引っぱって更新"; ptr.dataset.go = go ? "1" : ""; } }, {passive:true});
@@ -499,6 +500,7 @@ function openStaff(first){
 // ---------- views ----------
 let filt = {q:"", prefs:[], flags:[], mode:(()=>{ try{ return localStorage.getItem("linola.homemode")==="w"?"w":"c"; }catch(e){ return "c"; } })()};
 function render(){
+  S.pendingRender=false;
   $("#staffName").textContent = staff || "担当者未設定";
   const r = route();
   $("#back").disabled = r.view==="home"||r.view==="pre"||r.view==="news"; syncTabs(r.view);
@@ -897,11 +899,11 @@ function updateNewsBadge(){
 }
 function newsBar(){ const u=S.ready?unreadNews().length:0; return u? `<button type="button" class="newsbar">📰 新着ニュース ${u}件<span class="go">タップして確認 ›</span></button>` : ""; }
 // ---------- 画面の自動入れ替え（新しい画面が出たら、開き直さなくても新しくなる。入力中は入れ替えない） ----------
-const BUILD = "20261211g";
+const BUILD = "20261211h";
 async function checkBuild(){
   try{
     if(document.hidden) return;
-    const a=document.activeElement; if(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+    if(busyInput()) return;
     if(Array.from(document.querySelectorAll("textarea")).some(x=>String(x.value||"").trim())) return;
     const t=await (await fetch("index.html?_="+Date.now(), {cache:"no-store"})).text();
     const m=t.match(/const BUILD = "([0-9a-z]+)"/); if(!m || m[1]===BUILD) return;
@@ -909,7 +911,7 @@ async function checkBuild(){
     const u=new URL(location.href); u.searchParams.set("v", m[1]); location.replace(u.toString());
   }catch(e){}
 }
-setTimeout(checkBuild, 4000); setInterval(checkBuild, 600000);
+setTimeout(checkBuild, 300); setInterval(checkBuild, 600000);
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) checkBuild(); });
 // ---------- 定時報告（見られる人だけ。サーバーが ok:true を返した時だけ出す。失敗した時は何も出さない） ----------
 const RPT_LS = "linola.report";
@@ -1549,7 +1551,7 @@ document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click", (
 
 // 顔写真タップで拡大表示
 document.addEventListener("click", e=>{ const im=e.target.closest(".wphoto img"); if(!im) return; const lb=document.createElement("div"); lb.className="lb"; const big=document.createElement("img"); big.src=im.src; big.alt=""; lb.appendChild(big); lb.addEventListener("click", ()=>lb.remove()); document.body.appendChild(lb); });
-render(); load(false);
+render(); load(false, false, true);
 })();
 </script>
 
