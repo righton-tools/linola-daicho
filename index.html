@@ -880,6 +880,21 @@ function updateNewsBadge(){
   return u;
 }
 function newsBar(){ const u=S.ready?unreadNews().length:0; return u? `<button type="button" class="newsbar">📰 新着ニュース ${u}件<span class="go">タップして確認 ›</span></button>` : ""; }
+// ---------- 画面の自動入れ替え（新しい画面が出たら、開き直さなくても新しくなる。入力中は入れ替えない） ----------
+const BUILD = "20261211b";
+async function checkBuild(){
+  try{
+    if(document.hidden) return;
+    const a=document.activeElement; if(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+    if(Array.from(document.querySelectorAll("textarea")).some(x=>String(x.value||"").trim())) return;
+    const t=await (await fetch("index.html?_="+Date.now(), {cache:"no-store"})).text();
+    const m=t.match(/const BUILD = "([0-9a-z]+)"/); if(!m || m[1]===BUILD) return;
+    if(sessionStorage.getItem("linola.build.try")===m[1]) return; sessionStorage.setItem("linola.build.try", m[1]);
+    const u=new URL(location.href); u.searchParams.set("v", m[1]); location.replace(u.toString());
+  }catch(e){}
+}
+setTimeout(checkBuild, 4000); setInterval(checkBuild, 600000);
+document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) checkBuild(); });
 // ---------- 定時報告（見られる人だけ。サーバーが ok:true を返した時だけ出す。失敗した時は何も出さない） ----------
 const RPT_LS = "linola.report";
 const RPT_SLOTS = [[1,"朝"],[2,"昼"],[3,"夕"],[4,"晩"]];
