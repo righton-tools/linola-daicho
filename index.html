@@ -114,6 +114,40 @@ body{overflow-x:clip;max-width:100%;overscroll-behavior-x:none}
 .lrow .lk{font-size:11.5px;color:var(--muted);flex:none}
 .lrow .del{background:none;border:0;color:var(--muted);font-size:12px;cursor:pointer;padding:0;flex:none}
 .newsbar.ef{background:#5b3391}
+.repbar{display:flex;align-items:center;gap:8px;width:100%;border:0;border-radius:12px;padding:11px 14px;margin-bottom:10px;background:var(--accent);color:var(--accent-ink);font-size:14px;font-weight:700;cursor:pointer;text-align:left;font-family:inherit}
+.repbar .rpt-bx{flex:1;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.45}
+.repbar .rpt-bt{font-weight:500;opacity:.92}
+.repbar .go{margin-left:auto;flex:none;font-weight:500;font-size:12px;opacity:.9}
+.rpv{--rpt-info:#5A7184;--rpt-todo:#6B4FA0;--rpt-hl:rgba(255,205,40,.5)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .rpv{--rpt-info:#9DB2C4;--rpt-todo:#B9A0EA;--rpt-hl:rgba(255,196,0,.3)}}
+:root[data-theme="dark"] .rpv{--rpt-info:#9DB2C4;--rpt-todo:#B9A0EA;--rpt-hl:rgba(255,196,0,.3)}
+.rpt-sw{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.rpt-row{display:flex;gap:6px}
+.rpt-b{flex:1;min-width:0;border:1px solid var(--line);background:var(--surface);color:var(--ink2);border-radius:10px;padding:8px 0;font-size:14px;font-weight:500;font-family:inherit;cursor:pointer}
+.rpt-b.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+.rpt-b:disabled{opacity:.35;cursor:default}
+.rpt-made{font-size:12px;color:var(--muted)}
+.rpt-hl{font-size:19px;line-height:1.5;font-weight:700;margin:2px 0 12px;color:var(--ink)}
+.rpt-nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px;margin-bottom:4px}
+.rpt-num{background:var(--surface);border-radius:10px;padding:8px 10px;box-shadow:var(--shadow);min-width:0}
+.rpt-num b{display:block;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.25}
+.rpt-num span{display:block;font-size:11px;color:var(--muted);line-height:1.35}
+.rpt-sec{margin-top:22px}
+.rpt-st{display:flex;align-items:baseline;gap:8px;font-size:16px;font-weight:700;line-height:1.4;margin:0 0 10px;padding-bottom:5px;border-bottom:3px solid var(--accent);color:var(--ink)}
+.rpt-sc{font-size:12px;font-weight:500;color:var(--muted)}
+.rpt-it{background:var(--surface);border-radius:10px;box-shadow:var(--shadow);padding:10px 12px 10px 13px;margin-bottom:8px;border-left:5px solid var(--rpt-info)}
+.rpt-it.rpt-m-crit{border-left-color:var(--crit)}
+.rpt-it.rpt-m-warn{border-left-color:#D9822B}
+.rpt-it.rpt-m-todo{border-left-color:var(--rpt-todo)}
+.rpt-it.rpt-m-ok{border-left-color:var(--ok)}
+.rpt-pl{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:3px}
+.rpt-p{display:inline-block;font-size:11px;font-weight:500;border-radius:999px;padding:1px 8px;line-height:1.6;background:var(--surface2);color:var(--ink2)}
+.rpt-hd{font-size:15px;font-weight:700;line-height:1.5;color:var(--ink)}
+.rpt-tx{margin:4px 0 0;font-size:14px;line-height:1.7;color:var(--ink2)}
+.rpt-nx{margin:6px 0 0;font-size:14px;line-height:1.75;font-weight:500;color:var(--ink)}
+.rpt-nl{font-weight:700;color:var(--accent);white-space:nowrap}
+.rpt-nm{background:linear-gradient(transparent 58%,var(--rpt-hl) 58%);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.rpt-note{font-size:12px;color:var(--muted);line-height:1.6;margin:20px 0 0;padding-top:8px;border-top:1px solid var(--line)}
 .banner.ef{background:#efe7fb;color:#4c2a7a}
 .nitem{padding:9px 0;border-bottom:1px solid var(--line)}
 .nitem:last-child{border-bottom:0}
@@ -350,7 +384,7 @@ async function load(silent, fresh){
     const [d] = await Promise.all([fresh? call("getAll", {fresh:1}) : call("getAll"), resolveKey()]);
     applyData(d, false);
     try{ localStorage.setItem("linola.cache", JSON.stringify(d)); }catch(e){}
-    setDot("on"); render();
+    setDot("on"); render(); loadReport(!!fresh).catch(()=>{});
   }catch(e){ setDot("err"); toast("読み込みに失敗: "+(e.message||e)); if(!S.ready){ $("#main").innerHTML=`<div class="empty">読み込みに失敗しました<br><button class="btn" onclick="location.reload()">再読み込み</button></div>`; } }
 }
 function setDot(st){ const d=$("#dot"); d.className="dot "+(st==="on"?"on":st==="sync"?"local":""); d.title = st==="on"?"サーバーと同期済み":st==="sync"?"同期中…":"同期エラー"; }
@@ -459,6 +493,7 @@ function render(){
   if(r.view==="mk") return viewMikomiList();
   if(r.view==="m") return viewMikomi(r.id);
   if(r.view==="newmk") return viewMikomiForm(null);
+  if(r.view==="report") return viewReport();
   if(r.view==="news") return viewNews();
   if(r.view==="pre"){ viewPre(); injectNewsBar(); return; }
   if(r.view==="prec") return viewPreCase(r.id);
@@ -467,7 +502,7 @@ function render(){
   if(r.view==="w") return viewWorker(r.id);
   if(r.view==="newcompany") return viewCompanyForm(null);
   if(r.view==="newworker") return viewWorkerForm(null, r.id);
-  viewHome(); injectNewsBar();
+  viewHome(); injectNewsBar(); injectRepBar();
 }
 
 function viewHome(){
@@ -844,6 +879,51 @@ function updateNewsBadge(){
   return u;
 }
 function newsBar(){ const u=S.ready?unreadNews().length:0; return u? `<button type="button" class="newsbar">📰 新着ニュース ${u}件<span class="go">タップして確認 ›</span></button>` : ""; }
+// ---------- 定時報告（見られる人だけ。サーバーが ok:true を返した時だけ出す。失敗した時は何も出さない） ----------
+const RPT_LS = "linola.report";
+const RPT_SLOTS = [[1,"朝"],[2,"昼"],[3,"夕"],[4,"晩"]];
+const RPT_MARKS = ["crit","warn","info","todo","ok"];
+function rptData(){ if(S.rpt===undefined){ S.rpt=null; try{ const o=JSON.parse(localStorage.getItem(RPT_LS)||"null"); if(o && Array.isArray(o.reports) && o.reports.length) S.rpt=o; }catch(e){} } return S.rpt; }
+function rptSet(d){ const s=d? JSON.stringify(d) : ""; const same = s===(rptData()? JSON.stringify(S.rpt) : ""); S.rpt=d; try{ if(d) localStorage.setItem(RPT_LS, s); else localStorage.removeItem(RPT_LS); }catch(e){} if(!same) rptSync(); }
+async function loadReport(force){
+  const k = URL_KEY || KEY_DONE; if(!k){ rptSet(null); return; }
+  if(!force && S.rptAt && Date.now()-S.rptAt<30000) return; S.rptAt=Date.now();
+  let r=null; try{ r=await call("getReport", k); }catch(e){ r=null; }
+  const list = r && r.ok===true && Array.isArray(r.reports) ? r.reports.filter(x=>x && typeof x==="object") : [];
+  rptSet(list.length? {reports:list, now:String(r.now||"")} : null);
+}
+function rptSync(){ if(!S.ready) return; const v=route().view; if(v==="home"){ document.querySelectorAll("#main .repbar").forEach(b=>b.remove()); injectRepBar(); } else if(v==="report") viewReport(); }
+const rptSlot = x => { const s=RPT_SLOTS.find(a=>a[0]===Number(x.slotNo)); return String(x.slot || (s? s[1] : "")); };
+const rptTime = x => String(x.made||"").slice(11,16);
+function repBar(){ const d=rptData(); if(!d) return ""; const x=d.reports[0]; return `<button type="button" class="repbar"><span class="rpt-bx">📋 定時報告　<span class="rpt-bt">${esc(rptSlot(x))} ${esc(rptTime(x))}</span>　— ${esc(x.headline||"")}</span><span class="go">見る ›</span></button>`; }
+function injectRepBar(){ const b=repBar(); if(b) $("#main").insertAdjacentHTML("afterbegin", b); }
+document.addEventListener("click", e=>{ if(e.target.closest && e.target.closest(".repbar")) go("#/report"); });
+function viewReport(){
+  $("#title").innerHTML=`<span class="brand">Linola</span>定時報告`;
+  const d=rptData(); if(!d){ $("#main").innerHTML=`<div class="empty">いま見られる報告はありません</div>`; return; }
+  const list=d.reports; const ymd=t=>`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}`;
+  const td=today(); const yt=new Date(); yt.setDate(yt.getDate()-1); const yd=ymd(yt);
+  const days=[td, yd]; list.forEach(x=>{ const dt=String(x.date||""); if(dt && !days.includes(dt)) days.push(dt); });
+  const dayName = dt => dt===td? "今日" : dt===yd? "きのう" : dt.slice(5).replace("-","/");
+  const has = (dt,no) => list.find(x=>String(x.date||"")===dt && Number(x.slotNo)===no);
+  let sel=S.rptSel && has(S.rptSel.date, S.rptSel.no) ? S.rptSel : {date:String(list[0].date||""), no:Number(list[0].slotNo)}; S.rptSel=sel;
+  const x=has(sel.date, sel.no) || list[0];
+  const nums=Array.isArray(x.nums)? x.nums : []; const secs=Array.isArray(x.sections)? x.sections : [];
+  const item = it => { it=it||{}; const m=RPT_MARKS.includes(it.mark)? it.mark : "info";
+    const pills=(it.time?`<span class="rpt-p">${esc(it.time)}</span>`:"")+(it.tag?`<span class="rpt-p">${esc(it.tag)}</span>`:"");
+    return `<div class="rpt-it rpt-m-${m}">${pills?`<div class="rpt-pl">${pills}</div>`:""}<div class="rpt-hd">${esc(it.head||"")}</div>${it.text?`<p class="rpt-tx">${esc(it.text)}</p>`:""}${it.next?`<p class="rpt-nx"><span class="rpt-nl">次の一手 ▶ </span><span class="rpt-nm">${esc(it.next)}</span></p>`:""}</div>`; };
+  $("#main").innerHTML=`<div class="rpv">
+    <div class="rpt-sw"><div class="rpt-row">${days.filter(dt=>dt===td||dt===yd||list.some(y=>String(y.date||"")===dt)).map(dt=>`<button type="button" class="rpt-b ${dt===sel.date?"on":""}" data-rptd="${esc(dt)}" ${list.some(y=>String(y.date||"")===dt)?"":"disabled"}>${esc(dayName(dt))}</button>`).join("")}</div>
+    <div class="rpt-row">${RPT_SLOTS.map(([no,nm])=>`<button type="button" class="rpt-b ${no===sel.no?"on":""}" data-rpts="${no}" ${has(sel.date,no)?"":"disabled"}>${nm}</button>`).join("")}</div></div>
+    <div class="rpt-made">${esc(dayName(sel.date))}・${esc(rptSlot(x))}の報告　作成 ${esc(x.made||"")}</div>
+    <h2 class="rpt-hl">${esc(x.headline||"")}</h2>
+    ${nums.length?`<div class="rpt-nums">${nums.map(n=>`<div class="rpt-num"><b>${esc((n||{}).value)}</b><span>${esc((n||{}).label)}</span></div>`).join("")}</div>`:""}
+    ${secs.map(s=>{ const its=Array.isArray((s||{}).items)? s.items : []; return `<section class="rpt-sec"><h3 class="rpt-st">${esc((s||{}).title||"")}<span class="rpt-sc">${its.length}件</span></h3>${its.map(item).join("")}</section>`; }).join("")}
+    ${x.note?`<p class="rpt-note">${esc(x.note)}</p>`:""}
+  </div>`;
+  document.querySelectorAll("[data-rptd]").forEach(b=>b.addEventListener("click", ()=>{ const dt=b.dataset.rptd; const c=list.filter(y=>String(y.date||"")===dt); if(!c.length) return; S.rptSel={date:dt, no:Math.max(...c.map(y=>Number(y.slotNo)||0))}; viewReport(); }));
+  document.querySelectorAll("[data-rpts]").forEach(b=>b.addEventListener("click", ()=>{ S.rptSel={date:sel.date, no:Number(b.dataset.rpts)}; viewReport(); }));
+}
 function injectNewsBar(){ const b=newsBar(); if(b) $("#main").insertAdjacentHTML("afterbegin", b); }
 document.addEventListener("click", e=>{ if(e.target.closest && e.target.closest(".newsbar") && !e.target.closest(".efbar")) go("#/news"); });
 function viewNews(){
