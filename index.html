@@ -587,7 +587,7 @@ function salesChips(){ const cnt={apo:{},eig:{}}; Object.values(S.companies).for
   return mk("eig","営業")+mk("apo","アポ"); }
 // ---------- 電話帳に入れる（会社と、在職中の人を、スマホの連絡先ファイル .vcf にする） ----------
 // ・入れた相手はこの端末が覚える（linola.vcfdone＝人は背番号、会社は「c:」＋会社の番号）。次からは「まだ入れていない相手」だけを出す
-// ・在留カード番号などは入れない（人＝名前・会社・電話・住所／会社＝会社名・電話・メール・県と市・担当者名だけ）
+// ・在留カード番号などは入れない（人＝名前・会社・電話・住所／会社＝担当者名（会社名）・電話・メール・県と市だけ）
 const VCF_KEY="linola.vcfdone";
 const vcfDone = () => { try{ const a=JSON.parse(localStorage.getItem(VCF_KEY)||"[]"); return Array.isArray(a)? a : []; }catch(e){ return []; } };
 const vcfTel = w => { const n=String(w.tel||"").match(/0[0-9][0-9-]{7,12}/); return n? n[0] : ""; };
@@ -600,7 +600,9 @@ function vcfPick(){ const done=vcfDone(); const live=Object.values(S.workers).fi
   const todo=tel.filter(w=>!done.includes(w.id)).sort((a,b)=>String((S.companies[a.cid]||{}).name||"").localeCompare(String((S.companies[b.cid]||{}).name||""),"ja") || String(a.name).localeCompare(String(b.name),"ja"));
   const cs=Object.values(S.companies).filter(c=>vcfNm(c) && vcfTel(c)); const ctodo=cs.filter(c=>!done.includes(vcfCk(c))).sort((a,b)=>vcfNm(a).localeCompare(vcfNm(b),"ja"));
   return {live:live.length, tel:tel.length, done:tel.filter(w=>done.includes(w.id)).length, todo, ctel:cs.length, cdone:cs.length-ctodo.length, ctodo}; }
-function vcfCardC(c){ const L=String.fromCharCode(13,10), cn=vcfNm(c); const r=["BEGIN:VCARD","VERSION:3.0","N:;;;;","FN:"+vcfEsc(cn),"ORG:"+vcfEsc(cn),"X-ABShowAs:COMPANY"];
+const vcfWho = c => { const t=String((c||{}).contact||"").split(String.fromCharCode(10)).join(" ").trim(); const a=t.split("/")[0].split("／")[0].split("　").join(" ").trim(); return a||t; };   // 担当者（「名前/役職」の名前のほう）
+const vcfCName = c => { const cn=vcfNm(c), who=vcfWho(c); return who? who+"（"+cn+"）" : cn; };   // 電話帳での会社の名前＝担当名（企業名）。担当が空なら企業名だけ
+function vcfCardC(c){ const L=String.fromCharCode(13,10), cn=vcfNm(c), nm=vcfCName(c); const r=["BEGIN:VCARD","VERSION:3.0","N:"+vcfEsc(nm)+";;;;","FN:"+vcfEsc(nm),"ORG:"+vcfEsc(cn)];
   vcfTels(c).forEach(t=>r.push("TEL;TYPE="+(/^0[789]0/.test(t)? "CELL" : "WORK")+":"+t));
   const em=String(c.email||"").match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}/); if(em) r.push("EMAIL;TYPE=WORK:"+em[0]);
   const ct=String(c.city||"").trim(), pf=String(c.pref||"").trim(); if(ct||pf) r.push("ADR;TYPE=WORK:;;;"+vcfEsc(ct)+";"+vcfEsc(pf)+";;");
@@ -617,14 +619,14 @@ function viewVcf(){ $("#title").innerHTML=`<span class="brand">台帳の手入�
   const gs=[]; P.todo.forEach(w=>{ let g=gs[gs.length-1]; if(!g || g.cid!==w.cid){ g={cid:w.cid, name:String((S.companies[w.cid]||{}).name||"（会社なし）"), ws:[]}; gs.push(g); } g.ws.push(w); });
   const LB="display:flex;align-items:center;gap:10px;padding:9px 0;cursor:pointer", CB="width:20px;height:20px;flex:none", SM="font-size:12px;color:var(--muted);font-weight:400";
   $("#main").innerHTML=`
-    <div class="banner info">会社と、在職中の人を、このスマホの電話帳（連絡先）にまとめて入れます。入れた相手はこの端末が覚えるので、次からは「まだ入れていない相手」だけが出ます。入るのは、人＝名前（会社名）・電話・住所、会社＝会社名・電話・メール・県と市・担当者名 だけです。<br><b>もう電話帳に入っている相手は、下の一覧でチェックを外してください</b>（二重に入るのを防げます）。</div>
+    <div class="banner info">会社と、在職中の人を、このスマホの電話帳（連絡先）にまとめて入れます。入れた相手はこの端末が覚えるので、次からは「まだ入れていない相手」だけが出ます。入るのは、人＝名前（会社名）・電話・住所、会社＝担当者名（会社名）・電話・メール・県と市 だけです。会社は「担当者名（会社名）」の名前で入ります。<br><b>もう電話帳に入っている相手は、下の一覧でチェックを外してください</b>（二重に入るのを防げます）。</div>
     <div class="card">${kv("会社（電話番号あり）", P.ctel+"社")}${kv("在職中の人", P.live+"人")}${kv("うち電話番号あり", P.tel+"人")}${kv("この端末で登録ずみ", vcfCnt(P.cdone,P.done))}${kv("まだ入れていない", vcfCnt(P.ctodo.length,P.todo.length))}</div>
     ${(P.todo.length||P.ctodo.length)? `<div class="card"><button class="btn primary" id="vcfGo"></button> <button class="btn" id="vcfFile">ファイルで保存</button>
-      <div style="margin-top:8px;font-size:12.5px;color:var(--muted)">iPhone：出てきた画面で「連絡先」→「すべての連絡先を追加」。うまく出ない時は「ファイルで保存」→「ファイル」アプリで開く。</div>
+      <div style="margin-top:8px;font-size:12.5px;color:var(--muted)"><b>iPhoneの入れ方</b><br>① 出てきた画面で「"ファイル"に保存」<br>② 「ファイル」アプリを開き、Linola-contacts を<b>長押し</b>（タップで開くと1件しか出ません）<br>③ 「共有」→「連絡先」→「すべての連絡先を追加」<br>入れ終わったら、そのファイルは消してかまいません。</div>
       <div id="vcfAsk" hidden style="margin-top:12px"><b>電話帳に入りましたか？</b><div style="margin-top:8px"><button class="btn primary" id="vcfYes"></button> <button class="btn" id="vcfNo">まだ・やり直す</button></div></div></div>
       <div class="card" id="vcfOffBox" hidden><div style="font-size:13px;margin-bottom:8px">チェックを外した相手は、もう電話帳にありますか？ 登録ずみにすると、次から出なくなります。</div><button class="btn" id="vcfOffDone"></button></div>
       <section class="sec"><div class="sec-h"><h2>入れる相手を選ぶ</h2></div><div style="margin:0 0 8px"><button class="btn" id="vcfAll">全部えらぶ</button> <button class="btn" id="vcfNone">全部はずす</button></div>
-      <div id="vcfList">${P.ctodo.length? `<div class="card" style="padding-top:4px;padding-bottom:4px"><label style="${LB};font-weight:600;border-bottom:1px solid var(--line)"><input type="checkbox" style="${CB}" data-vca="1"><span style="flex:1;min-width:0">🏢 会社の電話</span><span style="${SM}">${P.ctodo.length}社</span></label>${P.ctodo.map(c=>`<label style="${LB};padding-left:14px"><input type="checkbox" style="${CB}" data-vk="${esc(vcfCk(c))}"><span style="flex:1;min-width:0">${esc(vcfNm(c))}</span></label>`).join("")}</div>` : ""}
+      <div id="vcfList">${P.ctodo.length? `<div class="card" style="padding-top:4px;padding-bottom:4px"><label style="${LB};font-weight:600;border-bottom:1px solid var(--line)"><input type="checkbox" style="${CB}" data-vca="1"><span style="flex:1;min-width:0">🏢 会社の電話</span><span style="${SM}">${P.ctodo.length}社</span></label>${P.ctodo.map(c=>`<label style="${LB};padding-left:14px"><input type="checkbox" style="${CB}" data-vk="${esc(vcfCk(c))}"><span style="flex:1;min-width:0">${esc(vcfCName(c))}</span></label>`).join("")}</div>` : ""}
       ${gs.length && P.ctodo.length? `<div style="margin:14px 2px 6px;font-size:13px;font-weight:600">👤 人の電話（会社ごと）</div>` : ""}${gs.map(g=>`<div class="card" style="padding-top:4px;padding-bottom:4px"><label style="${LB};font-weight:600;border-bottom:1px solid var(--line)"><input type="checkbox" style="${CB}" data-vc="${esc(g.cid)}"><span style="flex:1;min-width:0">${esc(g.name)}</span><span style="${SM}">${g.ws.length}人</span></label>${g.ws.map(w=>`<label style="${LB};padding-left:14px"><input type="checkbox" style="${CB}" data-vw="${esc(w.id)}"><span style="flex:1;min-width:0">${esc(w.name)}</span></label>`).join("")}</div>`).join("")}</div></section>`
       : `<div class="empty">新しく入れる相手はいません。</div>`}
     ${(P.done||P.cdone)? `<div class="empty" style="font-size:12px"><a href="#" id="vcfReset">登録ずみの記録を消して、最初からやり直す</a><span id="vcfReset2" hidden> … 全部がもう一度出ます（電話帳の中身は消えません）。<a href="#" id="vcfResetGo">記録を消す</a></span></div>` : ""}`;
@@ -916,7 +918,7 @@ function updateNewsBadge(){
 }
 function newsBar(){ const u=S.ready?unreadNews().length:0; return u? `<button type="button" class="newsbar">📰 新着ニュース ${u}件<span class="go">タップして確認 ›</span></button>` : ""; }
 // ---------- 画面の自動入れ替え（新しい画面が出たら、開き直さなくても新しくなる。入力中は入れ替えない） ----------
-const BUILD = "20261212a";
+const BUILD = "20261212b";
 async function checkBuild(){
   try{
     if(document.hidden) return;
