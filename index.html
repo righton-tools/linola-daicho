@@ -388,7 +388,7 @@ async function resolveKey(){
 function applyData(d, fromCache){
   S.companies={}; S.workers={}; S.logs={};
   d.companies.forEach(c=>S.companies[c.id]=c); d.workers.forEach(w=>S.workers[w.id]=w); d.logs.forEach(l=>S.logs[l.id]=l);
-  S.followLog=d.followLog||[]; S.refreshedAt=d.refreshedAt; S.fromCache=!!fromCache; S.ready=true; if(!fromCache) S.lastFetch=Date.now(); S.staffList=d.staffList||[]; S.flags=d.flags||[]; S.pre={}; (d.pre||[]).forEach(p=>S.pre[p.id]=p); S.preCands=d.preCands||[]; S.preSteps=d.preSteps||S.preSteps||[]; S.news=d.news||{items:[],seen:{}}; S.links=d.links||[]; S.orphans=d.orphans||[]; S.aliases=d.aliases||[]; S.tt=d.tt||null; S.mikomi={}; (d.mikomi||[]).forEach(p=>S.mikomi[p.id]=p); setTimeout(updateNewsBadge,0);
+  S.followLog=d.followLog||[]; S.refreshedAt=d.refreshedAt; S.fromCache=!!fromCache; S.ready=true; if(!fromCache) S.lastFetch=Date.now(); S.staffList=d.staffList||[]; S.flags=d.flags||[]; S.contacts=d.contacts||[]; S.pre={}; (d.pre||[]).forEach(p=>S.pre[p.id]=p); S.preCands=d.preCands||[]; S.preSteps=d.preSteps||S.preSteps||[]; S.news=d.news||{items:[],seen:{}}; S.links=d.links||[]; S.orphans=d.orphans||[]; S.aliases=d.aliases||[]; S.tt=d.tt||null; S.mikomi={}; (d.mikomi||[]).forEach(p=>S.mikomi[p.id]=p); setTimeout(updateNewsBadge,0);
   if(!staff && !S.pickerShown){ S.pickerShown=true; setTimeout(()=>openStaff(true),0); }
 }
 async function load(silent, fresh, auto){
@@ -585,69 +585,94 @@ const salesOk = c => { const pick=p=>filt.flags.filter(k=>k.indexOf(p)===0).map(
 function salesChips(){ const cnt={apo:{},eig:{}}; Object.values(S.companies).forEach(c=>{ (c.apo||[]).forEach(n=>{ cnt.apo[n]=(cnt.apo[n]||0)+1; }); (c.eig||[]).forEach(n=>{ cnt.eig[n]=(cnt.eig[n]||0)+1; }); });
   const mk=(t,l)=>Object.keys(cnt[t]).sort((a,b)=>cnt[t][b]-cnt[t][a] || a.localeCompare(b,"ja")).map(n=>{ const k=t+":"+n; return `<button class="chip ${filt.flags.includes(k)?"on":""}" data-flag="${esc(k)}">${esc(l+"："+n+" "+cnt[t][n])}</button>`; }).join("");
   return mk("eig","営業")+mk("apo","アポ"); }
-// ---------- 電話帳に入れる（会社と、在職中の人を、スマホの連絡先ファイル .vcf にする） ----------
-// ・入れた相手はこの端末が覚える（linola.vcfdone＝人は背番号、会社は「c:」＋会社の番号）。次からは「まだ入れていない相手」だけを出す
-// ・在留カード番号などは入れない（人＝名前・会社・電話・住所／会社＝担当者名（会社名）・電話・メール・県と市だけ）
+// ---------- 電話帳に入れる（会社・会社の連絡先・在職中の人を、スマホの連絡先ファイル .vcf にする） ----------
+// ・入れた相手はこの端末が覚える（linola.vcfdone＝人は背番号、会社は「c:」＋会社の番号、会社の連絡先は「p:」＋連絡先の番号）。次からは「まだ入れていない相手」だけを出す
+// ・在留カード番号などは入れない（人＝名前・会社・電話・住所／会社＝担当者名（会社名）・電話・メール・県と市／会社の連絡先＝名前（会社名）・電話・区分とメモだけ）
+// ・「いまの電話帳を読み込む」＝スマホから書き出した連絡先ファイルの電話番号だけを、この画面の中で見比べる（どこにも送らない・保存しない）
 const VCF_KEY="linola.vcfdone";
 const vcfDone = () => { try{ const a=JSON.parse(localStorage.getItem(VCF_KEY)||"[]"); return Array.isArray(a)? a : []; }catch(e){ return []; } };
 const vcfTel = w => { const n=String(w.tel||"").match(/0[0-9][0-9-]{7,12}/); return n? n[0] : ""; };
 const vcfTels = c => [...new Set(String(c.tel||"").match(/0[0-9][0-9-]{7,12}/g)||[])];
-const vcfCk = c => "c:"+c.id;
 const vcfNm = c => String((c||{}).name||"").split(String.fromCharCode(10)).join(" ").trim();
 const vcfCnt = (c,w) => [c? c+"社" : "", w? w+"人" : ""].filter(Boolean).join("・") || "0件";
 const vcfEsc = t => { const B=String.fromCharCode(92); return String(t==null?"":t).split(B).join(B+B).split(";").join(B+";").split(",").join(B+",").split(String.fromCharCode(13)).join("").split(String.fromCharCode(10)).join(" ").trim(); };
-function vcfPick(){ const done=vcfDone(); const live=Object.values(S.workers).filter(w=>!w.moved && isWork(w)); const tel=live.filter(w=>vcfTel(w));
-  const todo=tel.filter(w=>!done.includes(w.id)).sort((a,b)=>String((S.companies[a.cid]||{}).name||"").localeCompare(String((S.companies[b.cid]||{}).name||""),"ja") || String(a.name).localeCompare(String(b.name),"ja"));
-  const cs=Object.values(S.companies).filter(c=>vcfNm(c) && vcfTel(c)); const ctodo=cs.filter(c=>!done.includes(vcfCk(c))).sort((a,b)=>vcfNm(a).localeCompare(vcfNm(b),"ja"));
-  return {live:live.length, tel:tel.length, done:tel.filter(w=>done.includes(w.id)).length, todo, ctel:cs.length, cdone:cs.length-ctodo.length, ctodo}; }
+const vcfNorm = t => { let d=[...String(t||"")].filter(ch=>"0123456789+".includes(ch)).join(""); if(d.indexOf("+81")===0){ d=d.slice(3); if(d[0]!=="0") d="0"+d; } return d.split("+").join(""); };   // 番号を数字だけに（+81 は 0 に）
 const vcfWho = c => { const t=String((c||{}).contact||"").split(String.fromCharCode(10)).join(" ").trim(); const a=t.split("/")[0].split("／")[0].split("　").join(" ").trim(); return a||t; };   // 担当者（「名前/役職」の名前のほう）
 const vcfCName = c => { const cn=vcfNm(c), who=vcfWho(c); return who? who+"（"+cn+"）" : cn; };   // 電話帳での会社の名前＝担当名（企業名）。担当が空なら企業名だけ
-function vcfCardC(c){ const L=String.fromCharCode(13,10), cn=vcfNm(c), nm=vcfCName(c); const r=["BEGIN:VCARD","VERSION:3.0","N:"+vcfEsc(nm)+";;;;","FN:"+vcfEsc(nm),"ORG:"+vcfEsc(cn)];
+const vcfPName = p => { const cn=vcfNm(S.companies[p.cid])||String(p.cname||"").trim(); return String(p.name||"").trim()+(cn? "（"+cn+"）" : ""); };   // 会社の連絡先＝名前（企業名）
+const vcfJoin = r => r.join(String.fromCharCode(13,10));
+function vcfCardC(c){ const cn=vcfNm(c), nm=vcfCName(c); const r=["BEGIN:VCARD","VERSION:3.0","N:"+vcfEsc(nm)+";;;;","FN:"+vcfEsc(nm),"ORG:"+vcfEsc(cn)];
   vcfTels(c).forEach(t=>r.push("TEL;TYPE="+(/^0[789]0/.test(t)? "CELL" : "WORK")+":"+t));
   const em=String(c.email||"").match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}/); if(em) r.push("EMAIL;TYPE=WORK:"+em[0]);
   const ct=String(c.city||"").trim(), pf=String(c.pref||"").trim(); if(ct||pf) r.push("ADR;TYPE=WORK:;;;"+vcfEsc(ct)+";"+vcfEsc(pf)+";;");
-  const who=String(c.contact||"").trim(); r.push("NOTE:"+vcfEsc("Linola支援 受入企業"+(who? " 担当："+who : ""))); r.push("END:VCARD"); return r.join(L); }
-function vcfText(ws, cs){ const L=String.fromCharCode(13,10); return (cs||[]).map(vcfCardC).concat(ws.map(w=>{ const cn=vcfNm(S.companies[w.cid]); const nm=String(w.name||"").trim()+(cn? "（"+cn+"）" : "");
+  const who=String(c.contact||"").trim(); r.push("NOTE:"+vcfEsc("Linola支援 受入企業"+(who? " 担当："+who : ""))); r.push("END:VCARD"); return vcfJoin(r); }
+function vcfCardP(p){ const cn=vcfNm(S.companies[p.cid])||String(p.cname||"").trim(), nm=vcfPName(p), t=vcfTel(p); const r=["BEGIN:VCARD","VERSION:3.0","N:"+vcfEsc(nm)+";;;;","FN:"+vcfEsc(nm)]; if(cn) r.push("ORG:"+vcfEsc(cn));
+  r.push("TEL;TYPE="+(/^0[789]0/.test(t)? "CELL" : "WORK")+":"+t); r.push("NOTE:"+vcfEsc("Linola支援 "+String(p.kind||"")+(String(p.memo||"").trim()? " "+p.memo : ""))); r.push("END:VCARD"); return vcfJoin(r); }
+function vcfCardW(w){ const cn=vcfNm(S.companies[w.cid]); const nm=String(w.name||"").trim()+(cn? "（"+cn+"）" : "");
   const r=["BEGIN:VCARD","VERSION:3.0","N:"+vcfEsc(nm)+";;;;","FN:"+vcfEsc(nm)]; if(w.kana) r.push("X-PHONETIC-LAST-NAME:"+vcfEsc(w.kana)); if(cn) r.push("ORG:"+vcfEsc(cn)); r.push("TEL;TYPE=CELL:"+vcfTel(w));
-  if(String(w.address||"").trim()) r.push("ADR;TYPE=HOME:;;"+vcfEsc(w.address)+";;;;"); r.push("NOTE:"+vcfEsc("Linola支援"+(w.nationality? " "+w.nationality : ""))); r.push("END:VCARD"); return r.join(L); })).join(L)+L; }
+  if(String(w.address||"").trim()) r.push("ADR;TYPE=HOME:;;"+vcfEsc(w.address)+";;;;"); r.push("NOTE:"+vcfEsc("Linola支援"+(w.nationality? " "+w.nationality : ""))); r.push("END:VCARD"); return vcfJoin(r); }
+// 電話帳に入れられる相手の一覧。k＝登録ずみの記録に使う名前、t＝co（会社）／ct（会社の連絡先）／w（人）
+function vcfItems(){ const by=(a,b)=>a.sort.localeCompare(b.sort,"ja"); const out=[];
+  const cs=Object.values(S.companies).filter(c=>vcfNm(c) && vcfTel(c));
+  cs.map(c=>({k:"c:"+c.id, t:"co", label:vcfCName(c), sort:vcfNm(c), nums:vcfTels(c).map(vcfNorm), card:()=>vcfCardC(c)})).sort(by).forEach(x=>out.push(x));
+  const cnum={}; cs.forEach(c=>{ cnum[c.id]=vcfTels(c).map(vcfNorm); });
+  (S.contacts||[]).filter(p=>vcfTel(p) && String(p.name||"").trim() && !(cnum[p.cid]||[]).includes(vcfNorm(vcfTel(p))))   // 会社の番号と同じ番号の人は、会社の1件にまとめる（二重に作らない）
+    .map(p=>({k:"p:"+p.id, t:"ct", label:vcfPName(p), sub:String(p.kind||""), sort:(vcfNm(S.companies[p.cid])||String(p.cname||""))+" "+String(p.name||""), nums:[vcfNorm(vcfTel(p))], card:()=>vcfCardP(p)})).sort(by).forEach(x=>out.push(x));
+  const live=Object.values(S.workers).filter(w=>!w.moved && isWork(w));
+  live.filter(w=>vcfTel(w)).map(w=>({k:w.id, t:"w", cid:w.cid, label:String(w.name||""), sort:String((S.companies[w.cid]||{}).name||"")+" "+String(w.name||""), nums:[vcfNorm(vcfTel(w))], card:()=>vcfCardW(w)}))
+    .sort((a,b)=>String((S.companies[a.cid]||{}).name||"").localeCompare(String((S.companies[b.cid]||{}).name||""),"ja") || a.label.localeCompare(b.label,"ja")).forEach(x=>out.push(x));
+  return {all:out, live:live.length}; }
+function vcfPick(){ const done=vcfDone(), I=vcfItems(); const n=(t,f)=>I.all.filter(x=>x.t===t && (f===undefined || done.includes(x.k)===f)).length;
+  return {live:I.live, tel:n("w"), ctel:n("co"), ptel:n("ct"), doneC:n("co",true), doneP:n("ct",true)+n("w",true), todo:I.all.filter(x=>!done.includes(x.k))}; }
+function vcfText(items){ const L=String.fromCharCode(13,10); return items.map(x=>x.card()).join(L)+L; }
 function vcfSave(txt, share){ const name="Linola-contacts.vcf"; try{ const f=new File([txt], name, {type:"text/vcard"}); if(share && navigator.canShare && navigator.canShare({files:[f]})){ navigator.share({files:[f]}).catch(()=>{}); return; } }catch(e){}
   const u=URL.createObjectURL(new Blob([txt],{type:"text/vcard"})); const a=document.createElement("a"); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u), 60000); }
-let vcfOff={};   // チェックを外した相手（＝もう電話帳にある相手）。画面を開いている間だけ覚える。人は背番号、会社は「c:」＋番号
+// 書き出した連絡先ファイルから、電話番号だけを取り出す（名前などは見ない）
+function vcfNums(txt){ const out=new Set(); String(txt||"").split(String.fromCharCode(10)).forEach(l=>{ const i=l.indexOf(":"); if(i<0) return; const h=l.slice(0,i).toUpperCase().split(";")[0]; if(h!=="TEL" && !(h.indexOf("ITEM")===0 && h.slice(-4)===".TEL")) return; const d=vcfNorm(l.slice(i+1)); if(d.length>=9) out.add(d); }); return out; }
+let vcfOff={};   // チェックを外した相手（＝もう電話帳にある相手）。画面を開いている間だけ覚える
+let vcfHave=null, vcfHaveMsg="";   // 読み込んだ「いまの電話帳」の番号（画面を開いている間だけ。保存しない）
 function viewVcf(){ $("#title").innerHTML=`<span class="brand">台帳の手入れ</span>電話帳に入れる`;
-  const P=vcfPick(); const sel=()=>P.todo.filter(w=>!vcfOff[w.id]), off=()=>P.todo.filter(w=>vcfOff[w.id]); let last=[], lastN="";
-  const selC=()=>P.ctodo.filter(c=>!vcfOff[vcfCk(c)]), offC=()=>P.ctodo.filter(c=>vcfOff[vcfCk(c)]);
-  const gs=[]; P.todo.forEach(w=>{ let g=gs[gs.length-1]; if(!g || g.cid!==w.cid){ g={cid:w.cid, name:String((S.companies[w.cid]||{}).name||"（会社なし）"), ws:[]}; gs.push(g); } g.ws.push(w); });
+  const P=vcfPick(); const sel=()=>P.todo.filter(x=>!vcfOff[x.k]), off=()=>P.todo.filter(x=>vcfOff[x.k]); let last=[], lastN="";
+  const cnt=xs=>vcfCnt(xs.filter(x=>x.t==="co").length, xs.filter(x=>x.t!=="co").length);
+  const gs=[]; const co=P.todo.filter(x=>x.t==="co"), ct=P.todo.filter(x=>x.t==="ct");
+  if(co.length) gs.push({name:"🏢 会社の電話", unit:"社", xs:co}); if(ct.length) gs.push({name:"👥 会社の連絡先（代表・担当・関係者）", unit:"人", xs:ct});
+  const nHead=gs.length; P.todo.filter(x=>x.t==="w").forEach(x=>{ let g=gs[gs.length-1]; if(gs.length===nHead || g.cid!==x.cid){ g={cid:x.cid, name:String((S.companies[x.cid]||{}).name||"（会社なし）"), unit:"人", xs:[]}; gs.push(g); } g.xs.push(x); });
   const LB="display:flex;align-items:center;gap:10px;padding:9px 0;cursor:pointer", CB="width:20px;height:20px;flex:none", SM="font-size:12px;color:var(--muted);font-weight:400";
   $("#main").innerHTML=`
-    <div class="banner info">会社と、在職中の人を、このスマホの電話帳（連絡先）にまとめて入れます。入れた相手はこの端末が覚えるので、次からは「まだ入れていない相手」だけが出ます。入るのは、人＝名前（会社名）・電話・住所、会社＝担当者名（会社名）・電話・メール・県と市 だけです。会社は「担当者名（会社名）」の名前で入ります。<br><b>もう電話帳に入っている相手は、下の一覧でチェックを外してください</b>（二重に入るのを防げます）。</div>
-    <div class="card">${kv("会社（電話番号あり）", P.ctel+"社")}${kv("在職中の人", P.live+"人")}${kv("うち電話番号あり", P.tel+"人")}${kv("この端末で登録ずみ", vcfCnt(P.cdone,P.done))}${kv("まだ入れていない", vcfCnt(P.ctodo.length,P.todo.length))}</div>
-    ${(P.todo.length||P.ctodo.length)? `<div class="card"><button class="btn primary" id="vcfGo"></button> <button class="btn" id="vcfFile">ファイルで保存</button>
+    <div class="banner info">会社と、在職中の人を、このスマホの電話帳（連絡先）にまとめて入れます。入れた相手はこの端末が覚えるので、次からは「まだ入れていない相手」だけが出ます。入るのは、人＝名前（会社名）・電話・住所、会社＝担当者名（会社名）・電話・メール・県と市、会社ページで足した連絡先＝名前（会社名）・電話・メモ だけです。<br><b>もう電話帳に入っている相手は、下の一覧でチェックを外してください</b>（二重に入るのを防げます）。</div>
+    <div class="card">${kv("会社（電話番号あり）", P.ctel+"社")}${P.ptel? kv("会社の連絡先（代表・担当・関係者）", P.ptel+"人") : ""}${kv("在職中の人", P.live+"人")}${kv("うち電話番号あり", P.tel+"人")}${kv("この端末で登録ずみ", vcfCnt(P.doneC,P.doneP))}${kv("まだ入れていない", cnt(P.todo))}</div>
+    ${P.todo.length? `<div class="card"><button class="btn primary" id="vcfGo"></button> <button class="btn" id="vcfFile">ファイルで保存</button>
       <div style="margin-top:8px;font-size:12.5px;color:var(--muted)"><b>iPhoneの入れ方</b><br>① 出てきた画面で「"ファイル"に保存」<br>② 「ファイル」アプリを開き、Linola-contacts を<b>長押し</b>（タップで開くと1件しか出ません）<br>③ 「共有」→「連絡先」→「すべての連絡先を追加」<br>入れ終わったら、そのファイルは消してかまいません。</div>
       <div id="vcfAsk" hidden style="margin-top:12px"><b>電話帳に入りましたか？</b><div style="margin-top:8px"><button class="btn primary" id="vcfYes"></button> <button class="btn" id="vcfNo">まだ・やり直す</button></div></div></div>
+      <div class="card"><div style="font-size:13px;font-weight:600;margin-bottom:6px">ダブりを防ぐ（いまの電話帳と見比べる）</div>
+        <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">① iPhoneの「連絡先」→ 左上の「リスト」→「すべての連絡先」を<b>長押し</b>→「書き出す」→「"ファイル"に保存」<br>② 下のボタンで、そのファイルを選ぶ<br>もう電話帳にある番号の相手は、自動でチェックが外れます。見るのは電話番号だけで、どこにも送らず、保存もしません。</div>
+        <label class="btn" style="display:inline-block;cursor:pointer">いまの電話帳を読み込む<input type="file" id="vcfIn" accept=".vcf,text/vcard,text/x-vcard,text/directory" hidden></label>
+        <div id="vcfHaveMsg" style="margin-top:8px;font-size:13px" ${vcfHaveMsg? "" : "hidden"}>${esc(vcfHaveMsg)}</div></div>
       <div class="card" id="vcfOffBox" hidden><div style="font-size:13px;margin-bottom:8px">チェックを外した相手は、もう電話帳にありますか？ 登録ずみにすると、次から出なくなります。</div><button class="btn" id="vcfOffDone"></button></div>
       <section class="sec"><div class="sec-h"><h2>入れる相手を選ぶ</h2></div><div style="margin:0 0 8px"><button class="btn" id="vcfAll">全部えらぶ</button> <button class="btn" id="vcfNone">全部はずす</button></div>
-      <div id="vcfList">${P.ctodo.length? `<div class="card" style="padding-top:4px;padding-bottom:4px"><label style="${LB};font-weight:600;border-bottom:1px solid var(--line)"><input type="checkbox" style="${CB}" data-vca="1"><span style="flex:1;min-width:0">🏢 会社の電話</span><span style="${SM}">${P.ctodo.length}社</span></label>${P.ctodo.map(c=>`<label style="${LB};padding-left:14px"><input type="checkbox" style="${CB}" data-vk="${esc(vcfCk(c))}"><span style="flex:1;min-width:0">${esc(vcfCName(c))}</span></label>`).join("")}</div>` : ""}
-      ${gs.length && P.ctodo.length? `<div style="margin:14px 2px 6px;font-size:13px;font-weight:600">👤 人の電話（会社ごと）</div>` : ""}${gs.map(g=>`<div class="card" style="padding-top:4px;padding-bottom:4px"><label style="${LB};font-weight:600;border-bottom:1px solid var(--line)"><input type="checkbox" style="${CB}" data-vc="${esc(g.cid)}"><span style="flex:1;min-width:0">${esc(g.name)}</span><span style="${SM}">${g.ws.length}人</span></label>${g.ws.map(w=>`<label style="${LB};padding-left:14px"><input type="checkbox" style="${CB}" data-vw="${esc(w.id)}"><span style="flex:1;min-width:0">${esc(w.name)}</span></label>`).join("")}</div>`).join("")}</div></section>`
+      <div id="vcfList">${gs.map((g,i)=>`${i===nHead && nHead? `<div style="margin:14px 2px 6px;font-size:13px;font-weight:600">👤 人の電話（会社ごと）</div>` : ""}<div class="card" style="padding-top:4px;padding-bottom:4px"><label style="${LB};font-weight:600;border-bottom:1px solid var(--line)"><input type="checkbox" style="${CB}" data-vg="${i}"><span style="flex:1;min-width:0">${esc(g.name)}</span><span style="${SM}">${g.xs.length}${g.unit}</span></label>${g.xs.map(x=>`<label style="${LB};padding-left:14px"><input type="checkbox" style="${CB}" data-vi="${esc(x.k)}"><span style="flex:1;min-width:0">${esc(x.label)}</span>${x.sub? `<span style="${SM}">${esc(x.sub)}</span>` : ""}</label>`).join("")}</div>`).join("")}</div></section>`
       : `<div class="empty">新しく入れる相手はいません。</div>`}
-    ${(P.done||P.cdone)? `<div class="empty" style="font-size:12px"><a href="#" id="vcfReset">登録ずみの記録を消して、最初からやり直す</a><span id="vcfReset2" hidden> … 全部がもう一度出ます（電話帳の中身は消えません）。<a href="#" id="vcfResetGo">記録を消す</a></span></div>` : ""}`;
+    ${(P.doneC||P.doneP)? `<div class="empty" style="font-size:12px"><a href="#" id="vcfReset">登録ずみの記録を消して、最初からやり直す</a><span id="vcfReset2" hidden> … 全部がもう一度出ます（電話帳の中身は消えません）。<a href="#" id="vcfResetGo">記録を消す</a></span></div>` : ""}`;
   const mark=ids=>{ const d=vcfDone(); ids.forEach(i=>{ if(!d.includes(i)) d.push(i); delete vcfOff[i]; }); try{ localStorage.setItem(VCF_KEY, JSON.stringify(d)); }catch(e){} };
-  const sync=()=>{ if(!$("#vcfGo")) return; const n=sel().length, m=off().length, nc=selC().length, mc=offC().length; $("#vcfGo").textContent="📇 "+vcfCnt(nc,n)+"を電話帳に入れる"; $("#vcfGo").disabled=!(n+nc); $("#vcfFile").disabled=!(n+nc); $("#vcfOffBox").hidden=!(m+mc); $("#vcfOffDone").textContent="外した"+vcfCnt(mc,m)+"を登録ずみにする";
-    document.querySelectorAll("#vcfList [data-vw]").forEach(c=>{ c.checked=!vcfOff[c.dataset.vw]; });
-    document.querySelectorAll("#vcfList [data-vk]").forEach(c=>{ c.checked=!vcfOff[c.dataset.vk]; });
-    const ca=document.querySelector("#vcfList [data-vca]"); if(ca){ ca.checked=nc===P.ctodo.length; ca.indeterminate=nc>0 && nc<P.ctodo.length; }
-    gs.forEach((g,i)=>{ const c=document.querySelectorAll("#vcfList [data-vc]")[i]; const k=g.ws.filter(w=>!vcfOff[w.id]).length; c.checked=k===g.ws.length; c.indeterminate=k>0 && k<g.ws.length; }); };
+  const sync=()=>{ if(!$("#vcfGo")) return; const s=sel(), o=off(); $("#vcfGo").textContent="📇 "+cnt(s)+"を電話帳に入れる"; $("#vcfGo").disabled=!s.length; $("#vcfFile").disabled=!s.length; $("#vcfOffBox").hidden=!o.length; $("#vcfOffDone").textContent="外した"+cnt(o)+"を登録ずみにする";
+    document.querySelectorAll("#vcfList [data-vi]").forEach(c=>{ c.checked=!vcfOff[c.dataset.vi]; });
+    document.querySelectorAll("#vcfList [data-vg]").forEach(c=>{ const g=gs[Number(c.dataset.vg)]; const k=g.xs.filter(x=>!vcfOff[x.k]).length; c.checked=k===g.xs.length; c.indeterminate=k>0 && k<g.xs.length; }); };
   const touch=()=>{ $("#vcfAsk").hidden=true; sync(); };
-  const out=share=>{ const ws=sel(), cs=selC(); if(!ws.length && !cs.length) return; last=cs.map(vcfCk).concat(ws.map(w=>w.id)); lastN=vcfCnt(cs.length,ws.length); vcfSave(vcfText(ws,cs), share); $("#vcfYes").textContent="入った（"+lastN+"を登録ずみにする）"; $("#vcfAsk").hidden=false; };
-  if($("#vcfGo")){ sync();
+  const out=share=>{ const xs=sel(); if(!xs.length) return; last=xs.map(x=>x.k); lastN=cnt(xs); vcfSave(vcfText(xs), share); $("#vcfYes").textContent="入った（"+lastN+"を登録ずみにする）"; $("#vcfAsk").hidden=false; };
+  const have=()=>{ if(!vcfHave) return 0; let n=0; P.todo.forEach(x=>{ if(!vcfOff[x.k] && x.nums.some(d=>vcfHave.has(d))){ vcfOff[x.k]=1; n++; } }); return n; };
+  if($("#vcfGo")){ have(); sync();
     $("#vcfGo").addEventListener("click", ()=>out(true)); $("#vcfFile").addEventListener("click", ()=>out(false));
     $("#vcfYes").addEventListener("click", ()=>{ mark(last); toast(lastN+"を登録ずみにしました"); viewVcf(); });
     $("#vcfNo").addEventListener("click", ()=>{ $("#vcfAsk").hidden=true; });
-    $("#vcfOffDone").addEventListener("click", ()=>{ const n=vcfCnt(offC().length, off().length), ids=offC().map(vcfCk).concat(off().map(w=>w.id)); mark(ids); toast(n+"を登録ずみにしました"); viewVcf(); });
-    $("#vcfAll").addEventListener("click", ()=>{ vcfOff={}; touch(); }); $("#vcfNone").addEventListener("click", ()=>{ P.todo.forEach(w=>{ vcfOff[w.id]=1; }); P.ctodo.forEach(c=>{ vcfOff[vcfCk(c)]=1; }); touch(); });
-    $("#vcfList").addEventListener("change", e=>{ const t=e.target; if(t.dataset.vw){ if(t.checked) delete vcfOff[t.dataset.vw]; else vcfOff[t.dataset.vw]=1; }
-      else if(t.dataset.vk){ if(t.checked) delete vcfOff[t.dataset.vk]; else vcfOff[t.dataset.vk]=1; }
-      else if(t.dataset.vca){ P.ctodo.forEach(c=>{ if(t.checked) delete vcfOff[vcfCk(c)]; else vcfOff[vcfCk(c)]=1; }); }
-      else if(t.dataset.vc!==undefined){ const g=gs[[...document.querySelectorAll("#vcfList [data-vc]")].indexOf(t)]; g.ws.forEach(w=>{ if(t.checked) delete vcfOff[w.id]; else vcfOff[w.id]=1; }); } touch(); }); }
+    $("#vcfOffDone").addEventListener("click", ()=>{ const o=off(), n=cnt(o); mark(o.map(x=>x.k)); toast(n+"を登録ずみにしました"); viewVcf(); });
+    $("#vcfAll").addEventListener("click", ()=>{ vcfOff={}; touch(); }); $("#vcfNone").addEventListener("click", ()=>{ P.todo.forEach(x=>{ vcfOff[x.k]=1; }); touch(); });
+    $("#vcfList").addEventListener("change", e=>{ const t=e.target; if(t.dataset.vi){ if(t.checked) delete vcfOff[t.dataset.vi]; else vcfOff[t.dataset.vi]=1; }
+      else if(t.dataset.vg!==undefined){ gs[Number(t.dataset.vg)].xs.forEach(x=>{ if(t.checked) delete vcfOff[x.k]; else vcfOff[x.k]=1; }); } touch(); });
+    $("#vcfIn").addEventListener("change", async e=>{ const f=e.target.files && e.target.files[0]; if(!f) return; const m=$("#vcfHaveMsg");
+      try{ const nums=vcfNums(await f.text()); if(!nums.size){ vcfHave=null; vcfHaveMsg="このファイルから電話番号を読み取れませんでした。連絡先を書き出したファイル（.vcf）を選んでください。"; }
+        else{ vcfHave=nums; const n=have(); vcfHaveMsg="電話帳の番号 "+nums.size+"件と見比べて、もうある "+n+"件のチェックを外しました。"; } }
+      catch(err){ vcfHave=null; vcfHaveMsg="ファイルを読めませんでした。"; }
+      m.textContent=vcfHaveMsg; m.hidden=false; e.target.value=""; touch(); }); }
   if($("#vcfReset")) $("#vcfReset").addEventListener("click", e=>{ e.preventDefault(); $("#vcfReset2").hidden=false; });
   if($("#vcfResetGo")) $("#vcfResetGo").addEventListener("click", e=>{ e.preventDefault(); try{ localStorage.removeItem(VCF_KEY); }catch(e2){} vcfOff={}; viewVcf(); });
 }
@@ -819,6 +844,30 @@ function wireLogs(base, rec){
   document.querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click", async ()=>{ if(!confirm("この履歴を削除しますか？")) return; try{ await call("deleteLog", b.dataset.del); delete S.logs[b.dataset.del]; toast("削除しました"); render(); }catch(err){ toast("削除に失敗"); } }));
 }
 
+// ---------- 会社の連絡先（代表・担当・関係者）。会社ページの「＋ 連絡先を追加」で、1社に何人でも足せる ----------
+const CT_KINDS=["代表","担当","関係者"];
+const ctOf = cid => (S.contacts||[]).filter(p=>p.cid===cid).sort((a,b)=>CT_KINDS.indexOf(a.kind)-CT_KINDS.indexOf(b.kind) || String(a.name).localeCompare(String(b.name),"ja"));
+function ctSection(cid){ const L=ctOf(cid);
+  return `<section class="sec"><div class="sec-h"><h2>連絡先（代表・担当・関係者）</h2><button class="act" id="ctAdd">＋ 連絡先を追加</button></div><div id="ctBox"></div>
+    ${L.length? L.map(p=>`<div class="card" style="padding:10px 12px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill main">${esc(p.kind)}</span><b style="flex:1;min-width:0">${esc(p.name)}</b><button class="btn ghost" data-ctedit="${esc(p.id)}" style="padding:4px 10px;font-size:12.5px">直す</button></div>${String(p.memo||"").trim()? `<div style="font-size:12.5px;color:var(--muted);margin-top:4px">${esc(p.memo)}</div>` : ""}<div class="btns" style="margin-top:8px">${telBtn(p.tel)}</div></div>`).join("")
+      : `<div class="empty" style="font-size:12.5px">代表者や、担当のほかの人の電話番号を足せます。足した人は「電話帳に入れる」にも出ます。</div>`}</section>`; }
+function wireCt(c){ const box=$("#ctBox"); if(!box) return;
+  const form=p=>{ const isNew=!p; p=p||{id:"",kind:"代表",name:"",tel:"",memo:""};
+    box.innerHTML=`<div class="card"><form class="f" id="ctf"><label>区分 *<select name="kind">${CT_KINDS.map(k=>`<option ${k===p.kind?"selected":""}>${k}</option>`).join("")}</select></label>
+      <div class="grid2"><label>名前 *<input name="name" required value="${esc(p.name)}"></label><label>電話 *<input name="tel" type="tel" required value="${esc(p.tel)}"></label></div>
+      <label>ひとことメモ<input name="memo" value="${esc(p.memo)}"></label>
+      <div class="btns"><button class="btn primary" type="submit">${isNew?"登録する":"保存する"}</button>${isNew?"":`<button class="btn ghost" type="button" id="ctDel">消す</button>`}<button class="btn ghost" type="button" id="ctCancel">やめる</button></div></form></div>`;
+    $("#ctCancel").addEventListener("click", ()=>{ box.innerHTML=""; });
+    if($("#ctDel")) $("#ctDel").addEventListener("click", async ()=>{ const key=ttKeyOr(); if(!key) return; if(!confirm("「"+p.name+"」の連絡先を消しますか？")) return; $("#ctDel").disabled=true;
+      try{ await call("contactDelete", key, p.id); await load(true); toast("消しました"); render(); }catch(err){ toast("消せませんでした: "+(err.message||err)); if($("#ctDel")) $("#ctDel").disabled=false; } });
+    $("#ctf").addEventListener("submit", async e=>{ e.preventDefault(); const key=ttKeyOr(); if(!key) return; const f=new FormData(e.target); const o={id:p.id, cid:c.id, cname:c.name}; for(const [k,v] of f.entries()) o[k]=String(v).trim();
+      if(!vcfTel(o)){ toast("電話番号を入れてください（例：090-1234-5678）"); return; }
+      const btn=e.target.querySelector("button[type=submit]"); btn.disabled=true;
+      try{ await call("contactSave", key, o); await load(true); toast(isNew?"登録しました":"保存しました"); render(); }catch(err){ toast("保存に失敗: "+(err.message||err)); btn.disabled=false; } });
+    const n=box.querySelector("[name=name]"); if(n && isNew) n.focus(); };
+  $("#ctAdd").addEventListener("click", ()=>form(null));
+  document.querySelectorAll("[data-ctedit]").forEach(b=>b.addEventListener("click", ()=>{ const p=(S.contacts||[]).find(x=>x.id===b.dataset.ctedit); if(p){ form(p); if(box.scrollIntoView) box.scrollIntoView({block:"center"}); } }));
+}
 function viewCompany(id){
   const c=S.companies[id]; if(!c){ $("#main").innerHTML=`<div class="empty">企業が見つかりません</div>`; return; }
   $("#title").innerHTML=`<span class="brand">受入企業</span>${esc(c.name)}`;
@@ -839,6 +888,7 @@ const wrow = w => `<button class="row" data-go="#/w/${encodeURIComponent(w.id)}"
     <section class="sec"><div class="sec-h"><h2>企業情報${c.src==="ref"?"（Linola表より・参照のみ）":""}</h2></div><div class="card">
       ${c.alt&&c.alt.length?kv("まとめた別名",c.alt.join("\n")):""}${mkFrom(id)}${salesKv(c)}${kv("受入店舗",c.store)}${kv("代表者",c.rep)}${kv("担当者",c.contact)}${kv("連絡先",c.tel,true)}${kv("メール",c.email,true)}${kv("勤務地",c.workplace)}${kv("支援費(税込)",c.fee,true)}${kv("補足メモ",c.memo)}
     </div></section>
+    ${ctSection(id)}
     <section class="sec"><div class="sec-h"><h2>所属の外国人</h2><button class="act" data-go="#/newworker/${encodeURIComponent(id)}">＋ 追加</button></div>
       <div class="list">${act.map(wrow).join("") || `<div class="empty">在職中の人はいません</div>`}
       ${pre.length?`<div class="wgroup">入国前</div>${pre.map(wrow).join("")}`:""}
@@ -850,6 +900,7 @@ const wrow = w => `<button class="row" data-go="#/w/${encodeURIComponent(w.id)}"
     try{ await call("setMain",{cid:id,cname:c.name,main:v,staff}); c.main=v; patchCache(k=>{ const t=(k.companies||[]).find(x=>x.id===id); if(t) t.main=v; }); toast(v?`メイン担当：${v}`:"メイン担当を外しました"); render(); }
     catch(err){ toast("保存に失敗: "+(err.message||err)); e.target.value=c.main||""; e.target.disabled=false; } });
   $("#editC").addEventListener("click", ()=> c.src==="own" ? viewCompanyForm(c) : viewMemoForm(c,"company"));
+  wireCt(c);
 }
 
 // ---- 要チェック（重要情報）：人・企業とのつながり＋自由メモ。本人のページと相手のページの両方に出る ----
@@ -918,7 +969,7 @@ function updateNewsBadge(){
 }
 function newsBar(){ const u=S.ready?unreadNews().length:0; return u? `<button type="button" class="newsbar">📰 新着ニュース ${u}件<span class="go">タップして確認 ›</span></button>` : ""; }
 // ---------- 画面の自動入れ替え（新しい画面が出たら、開き直さなくても新しくなる。入力中は入れ替えない） ----------
-const BUILD = "20261212b";
+const BUILD = "20261212c";
 async function checkBuild(){
   try{
     if(document.hidden) return;
