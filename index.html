@@ -388,7 +388,7 @@ async function resolveKey(){
 function applyData(d, fromCache){
   S.companies={}; S.workers={}; S.logs={};
   d.companies.forEach(c=>S.companies[c.id]=c); d.workers.forEach(w=>S.workers[w.id]=w); d.logs.forEach(l=>S.logs[l.id]=l);
-  S.followLog=d.followLog||[]; S.refreshedAt=d.refreshedAt; S.fromCache=!!fromCache; S.ready=true; if(!fromCache) S.lastFetch=Date.now(); S.staffList=d.staffList||[]; S.flags=d.flags||[]; S.contacts=d.contacts||[]; S.pre={}; (d.pre||[]).forEach(p=>S.pre[p.id]=p); S.preCands=d.preCands||[]; S.preSteps=d.preSteps||S.preSteps||[]; S.news=d.news||{items:[],seen:{}}; S.links=d.links||[]; S.orphans=d.orphans||[]; S.aliases=d.aliases||[]; S.tt=d.tt||null; S.mikomi={}; (d.mikomi||[]).forEach(p=>S.mikomi[p.id]=p); setTimeout(updateNewsBadge,0);
+  S.followLog=d.followLog||[]; S.refreshedAt=d.refreshedAt; S.fromCache=!!fromCache; S.ready=true; if(!fromCache) S.lastFetch=Date.now(); S.staffList=d.staffList||[]; S.flags=d.flags||[]; S.contacts=d.contacts||[]; S.addrs=d.addrs||[]; S.pre={}; (d.pre||[]).forEach(p=>S.pre[p.id]=p); S.preCands=d.preCands||[]; S.preSteps=d.preSteps||S.preSteps||[]; S.news=d.news||{items:[],seen:{}}; S.links=d.links||[]; S.orphans=d.orphans||[]; S.aliases=d.aliases||[]; S.tt=d.tt||null; S.mikomi={}; (d.mikomi||[]).forEach(p=>S.mikomi[p.id]=p); setTimeout(updateNewsBadge,0);
   if(!staff && !S.pickerShown){ S.pickerShown=true; setTimeout(()=>openStaff(true),0); }
 }
 async function load(silent, fresh, auto){
@@ -604,7 +604,7 @@ const vcfJoin = r => r.join(String.fromCharCode(13,10));
 function vcfCardC(c){ const cn=vcfNm(c), nm=vcfCName(c); const r=["BEGIN:VCARD","VERSION:3.0","N:"+vcfEsc(nm)+";;;;","FN:"+vcfEsc(nm),"ORG:"+vcfEsc(cn)];
   vcfTels(c).forEach(t=>r.push("TEL;TYPE="+(/^0[789]0/.test(t)? "CELL" : "WORK")+":"+t));
   const em=String(c.email||"").match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}/); if(em) r.push("EMAIL;TYPE=WORK:"+em[0]);
-  const ct=String(c.city||"").trim(), pf=String(c.pref||"").trim(); if(ct||pf) r.push("ADR;TYPE=WORK:;;;"+vcfEsc(ct)+";"+vcfEsc(pf)+";;");
+  const ad=adMain(c.id), ct=String(c.city||"").trim(), pf=String(c.pref||"").trim(); if(ad) r.push("ADR;TYPE=WORK:;;"+vcfEsc(ad.addr)+";;;"+vcfEsc(ad.zip)+";"); else if(ct||pf) r.push("ADR;TYPE=WORK:;;;"+vcfEsc(ct)+";"+vcfEsc(pf)+";;");
   const who=String(c.contact||"").trim(); r.push("NOTE:"+vcfEsc("Linola支援 受入企業"+(who? " 担当："+who : ""))); r.push("END:VCARD"); return vcfJoin(r); }
 function vcfCardP(p){ const cn=vcfNm(S.companies[p.cid])||String(p.cname||"").trim(), nm=vcfPName(p), t=vcfTel(p); const r=["BEGIN:VCARD","VERSION:3.0","N:"+vcfEsc(nm)+";;;;","FN:"+vcfEsc(nm)]; if(cn) r.push("ORG:"+vcfEsc(cn));
   r.push("TEL;TYPE="+(/^0[789]0/.test(t)? "CELL" : "WORK")+":"+t); r.push("NOTE:"+vcfEsc("Linola支援 "+String(p.kind||"")+(String(p.memo||"").trim()? " "+p.memo : ""))); r.push("END:VCARD"); return vcfJoin(r); }
@@ -868,6 +868,37 @@ function wireCt(c){ const box=$("#ctBox"); if(!box) return;
   $("#ctAdd").addEventListener("click", ()=>form(null));
   document.querySelectorAll("[data-ctedit]").forEach(b=>b.addEventListener("click", ()=>{ const p=(S.contacts||[]).find(x=>x.id===b.dataset.ctedit); if(p){ form(p); if(box.scrollIntoView) box.scrollIntoView({block:"center"}); } }));
 }
+// ---------- 会社の住所（法人住所・勤務地）。会社ページの「＋ 住所を追加」で、1社に何件でも足せる ----------
+const AD_KINDS=["法人","勤務地"]; const AD_LABEL={"法人":"法人住所","勤務地":"勤務地"};
+const adOf = cid => (S.addrs||[]).filter(a=>a.cid===cid).sort((a,b)=>AD_KINDS.indexOf(a.kind)-AD_KINDS.indexOf(b.kind) || String(a.name).localeCompare(String(b.name),"ja"));
+const adMain = cid => { const L=adOf(cid); return L.find(a=>a.kind==="法人") || L.find(a=>a.kind==="勤務地") || null; };   // 電話帳に入れる住所（法人住所、無ければ勤務地の1件目）
+function adSection(cid){ const L=adOf(cid);
+  return `<section class="sec"><div class="sec-h"><h2>住所（法人住所・勤務地）</h2><button class="act" id="adAdd">＋ 住所を追加</button></div><div id="adBox"></div>
+    ${L.length? L.map(a=>`<div class="card" style="padding:10px 12px;margin-bottom:8px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill main" style="flex:none">${esc(AD_LABEL[a.kind]||a.kind)}</span><b style="flex:1;min-width:0">${a.kind==="勤務地"? esc(a.name) : ""}</b><button class="btn ghost" data-adedit="${esc(a.id)}" style="padding:4px 10px;font-size:12.5px">直す</button></div><div style="margin-top:4px">${String(a.zip||"").trim()? "〒"+esc(a.zip)+" " : ""}${esc(a.addr)}</div>${String(a.memo||"").trim()? `<div style="font-size:12.5px;color:var(--muted);margin-top:4px">${esc(a.memo)}</div>` : ""}<div class="btns" style="margin-top:8px">${mapBtn(a.addr)}</div></div>`).join("")
+      : `<div class="empty" style="font-size:12.5px">まだ住所が入っていません</div>`}</section>`; }
+function wireAd(c){ const box=$("#adBox"); if(!box) return;
+  const form=a=>{ const isNew=!a; a=a||{id:"",kind:"法人",name:"",zip:"",addr:"",memo:""};
+    box.innerHTML=`<div class="card"><form class="f" id="adf"><label>区分 *<select name="kind">${AD_KINDS.map(k=>`<option value="${k}" ${k===a.kind?"selected":""}>${AD_LABEL[k]}</option>`).join("")}</select></label>
+      <label id="adName">名称 *<input name="name" value="${esc(a.name)}" placeholder="例：◯◯ 天文館店"></label>
+      <label>郵便番号<input name="zip" inputmode="numeric" value="${esc(a.zip)}" placeholder="例：892-0842"></label>
+      <label>住所 *<input name="addr" required value="${esc(a.addr)}"></label>
+      <label>ひとことメモ<input name="memo" value="${esc(a.memo)}"></label>
+      <div class="btns"><button class="btn primary" type="submit">${isNew?"登録する":"保存する"}</button>${isNew?"":`<button class="btn ghost" type="button" id="adDel">消す</button>`}<button class="btn ghost" type="button" id="adCancel">やめる</button></div></form></div>`;
+    const sel=box.querySelector("[name=kind]"), nm=box.querySelector("[name=name]");
+    const kindUI=()=>{ const w=sel.value==="勤務地"; $("#adName").style.display=w?"":"none"; nm.required=w; }; kindUI(); sel.addEventListener("change", kindUI);
+    $("#adCancel").addEventListener("click", ()=>{ box.innerHTML=""; });
+    if($("#adDel")) $("#adDel").addEventListener("click", async ()=>{ const key=ttKeyOr(); if(!key) return; if(!confirm("この住所を消しますか？\n"+a.addr)) return; $("#adDel").disabled=true;
+      try{ await call("addrDelete", key, a.id); await load(true); toast("消しました"); render(); }catch(err){ toast("消せませんでした: "+(err.message||err)); if($("#adDel")) $("#adDel").disabled=false; } });
+    $("#adf").addEventListener("submit", async e=>{ e.preventDefault(); const key=ttKeyOr(); if(!key) return; const f=new FormData(e.target); const o={id:a.id, cid:c.id, cname:c.name}; for(const [k,v] of f.entries()) o[k]=String(v).trim();
+      if(o.kind!=="勤務地") o.name="";
+      if(o.kind==="勤務地" && !o.name){ toast("勤務地の名称を入れてください"); return; }
+      if(!o.addr){ toast("住所を入れてください"); return; }
+      const btn=e.target.querySelector("button[type=submit]"); btn.disabled=true;
+      try{ await call("addrSave", key, o); await load(true); toast(isNew?"登録しました":"保存しました"); render(); }catch(err){ toast("保存に失敗: "+(err.message||err)); btn.disabled=false; } });
+    const n=box.querySelector("[name=addr]"); if(n && isNew) n.focus(); };
+  $("#adAdd").addEventListener("click", ()=>form(null));
+  document.querySelectorAll("[data-adedit]").forEach(b=>b.addEventListener("click", ()=>{ const a=(S.addrs||[]).find(x=>x.id===b.dataset.adedit); if(a){ form(a); if(box.scrollIntoView) box.scrollIntoView({block:"center"}); } }));
+}
 function viewCompany(id){
   const c=S.companies[id]; if(!c){ $("#main").innerHTML=`<div class="empty">企業が見つかりません</div>`; return; }
   $("#title").innerHTML=`<span class="brand">受入企業</span>${esc(c.name)}`;
@@ -888,6 +919,7 @@ const wrow = w => `<button class="row" data-go="#/w/${encodeURIComponent(w.id)}"
     <section class="sec"><div class="sec-h"><h2>企業情報${c.src==="ref"?"（Linola表より・参照のみ）":""}</h2></div><div class="card">
       ${c.alt&&c.alt.length?kv("まとめた別名",c.alt.join("\n")):""}${mkFrom(id)}${salesKv(c)}${kv("受入店舗",c.store)}${kv("代表者",c.rep)}${kv("担当者",c.contact)}${kv("連絡先",c.tel,true)}${kv("メール",c.email,true)}${kv("勤務地",c.workplace)}${kv("支援費(税込)",c.fee,true)}${kv("補足メモ",c.memo)}
     </div></section>
+    ${adSection(id)}
     ${ctSection(id)}
     <section class="sec"><div class="sec-h"><h2>所属の外国人</h2><button class="act" data-go="#/newworker/${encodeURIComponent(id)}">＋ 追加</button></div>
       <div class="list">${act.map(wrow).join("") || `<div class="empty">在職中の人はいません</div>`}
@@ -900,7 +932,7 @@ const wrow = w => `<button class="row" data-go="#/w/${encodeURIComponent(w.id)}"
     try{ await call("setMain",{cid:id,cname:c.name,main:v,staff}); c.main=v; patchCache(k=>{ const t=(k.companies||[]).find(x=>x.id===id); if(t) t.main=v; }); toast(v?`メイン担当：${v}`:"メイン担当を外しました"); render(); }
     catch(err){ toast("保存に失敗: "+(err.message||err)); e.target.value=c.main||""; e.target.disabled=false; } });
   $("#editC").addEventListener("click", ()=> c.src==="own" ? viewCompanyForm(c) : viewMemoForm(c,"company"));
-  wireCt(c);
+  wireAd(c); wireCt(c);
 }
 
 // ---- 要チェック（重要情報）：人・企業とのつながり＋自由メモ。本人のページと相手のページの両方に出る ----
@@ -969,7 +1001,7 @@ function updateNewsBadge(){
 }
 function newsBar(){ const u=S.ready?unreadNews().length:0; return u? `<button type="button" class="newsbar">📰 新着ニュース ${u}件<span class="go">タップして確認 ›</span></button>` : ""; }
 // ---------- 画面の自動入れ替え（新しい画面が出たら、開き直さなくても新しくなる。入力中は入れ替えない） ----------
-const BUILD = "20261212c";
+const BUILD = "20261213a";
 async function checkBuild(){
   try{
     if(document.hidden) return;
