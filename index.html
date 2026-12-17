@@ -302,6 +302,8 @@ form.f{display:flex;flex-direction:column;gap:10px;padding:12px 0}
 .log{display:flex;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
 .log:last-child{border-bottom:0}
 .log .when{flex:none;width:74px;font-family:var(--mono);font-size:12px;color:var(--muted);line-height:1.5;padding-top:2px}
+.log .when .kisai{font-size:10.5px;opacity:.75}
+.log .when .kisai.diff{opacity:1;color:var(--accent)}
 .log .who{font-size:12px;color:var(--ink2);margin-bottom:2px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .log .txt{white-space:pre-wrap;font-size:14px}
 .log .txt.clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
@@ -433,6 +435,8 @@ const HIT = { entry:["入国フォロー", w=>{ const f=entryFollow(w); return !
 const HOME_FLAGS = { c:["entry","follow","due","active","pre","expired","warn","warn30","apply","pending","retired","mine","nomain"], w:["work","pre","retired","entry","follow","due","expired","warn","warn30","apply","pending","mine"] };
 const workersOf = cid => Object.values(S.workers).filter(w=>w.cid===cid).sort((a,b)=> (a.retired-b.retired) || (isPre(a)-isPre(b)) || a.name.localeCompare(b.name));
 const setStaff = v => { staff=v; try{localStorage.setItem("linola.staff",staff);}catch(e){} };
+// 記載日＝履歴を保存した日（登録日時から自動。画面で付けたISOは端末の時刻で日付にする）
+const kisaiOf = s => { s=String(s||""); let y,m,d; if(/T/.test(s)){ const t=new Date(s); if(isNaN(t)) return null; y=t.getFullYear(); m=t.getMonth()+1; d=t.getDate(); } else { const r=s.match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/); if(!r) return null; y=+r[1]; m=+r[2]; d=+r[3]; } return {iso:`${y}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}`, md:`${m}/${d}`}; };
 const toISO = s => { const d=parseDate(s); return d? `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}` : ""; };
 const followOf = c => { const list=[c.follow, ...workersOf(c.id).map(w=>w.follow)].filter(f=>f&&f.open).map(f=>Object.assign({}, f, {days:daysTo(f.next)})); if(!list.length) return null; list.sort((a,b)=>((a.days??1e9)-(b.days??1e9)) || (b.level-a.level)); return list[0]; };
 // 入国直後フォロー：入国日から7日（1週間）・30日（1ヵ月）を過ぎたら声かけ時期。節目の3日前以降に対応履歴が無い間は通知を出し続ける（1週間は29日目まで、1ヵ月は59日目まで）
@@ -784,7 +788,7 @@ function logSection(scope, pred, rec){
     <div class="card">
       <form class="f" id="logForm">
         <div class="grid3">
-          <label>日付<input name="date" type="date" value="${today()}" required></label>
+          <label>実施日（やった日）<input name="date" type="date" value="${today()}" max="${today()}" required></label>
           <label>種別<select name="kind">${KINDS.map(k=>`<option>${k}</option>`).join("")}</select></label>
           <label>入力者<input value="${esc(staff||"未設定")}" disabled></label>
         </div>
@@ -793,7 +797,7 @@ function logSection(scope, pred, rec){
       </form>
     </div>
     <div class="card" style="margin-top:8px">
-      ${logs.map(l=>`<div class="log"><div class="when">${esc(l.date)}</div><div style="flex:1;min-width:0"><div class="who"><span class="kindtag">${esc(l.kind||"")}</span>${l.src==="LINE"&&l.kind!=="LINE"?'<span class="pill line">LINE</span>':""}${l.imp?'<span class="pill crit">重要</span>':""}${esc(l.staff||"")}${scope==="company"&&l.wid?`<span class="pill acc">${esc(l.wname||"")}</span>`:""}<button class="del" data-edit="${esc(l.id)}" style="margin-left:auto">編集</button><button class="del" data-del="${esc(l.id)}" style="margin-left:12px">削除</button></div><div class="txt clamp">${esc(l.text)}</div><button class="more" type="button">もっと見る</button></div></div>`).join("") || `<div class="empty">まだ履歴がありません</div>`}
+      ${logs.map(l=>`<div class="log"><div class="when">${esc(l.date)}${(()=>{ const k=kisaiOf(l.createdAt); return k? `<div class="kisai${k.iso!==toISO(l.date)?" diff":""}">記載 ${esc(k.md)}</div>` : ""; })()}</div><div style="flex:1;min-width:0"><div class="who"><span class="kindtag">${esc(l.kind||"")}</span>${l.src==="LINE"&&l.kind!=="LINE"?'<span class="pill line">LINE</span>':""}${l.imp?'<span class="pill crit">重要</span>':""}${esc(l.staff||"")}${scope==="company"&&l.wid?`<span class="pill acc">${esc(l.wname||"")}</span>`:""}<button class="del" data-edit="${esc(l.id)}" style="margin-left:auto">編集</button><button class="del" data-del="${esc(l.id)}" style="margin-left:12px">削除</button></div><div class="txt clamp">${esc(l.text)}</div><button class="more" type="button">もっと見る</button></div></div>`).join("") || `<div class="empty">まだ履歴がありません</div>`}
     </div></section>`;
 }
 // 履歴の書きかけの控え（端末の中。ページごと。3日たったものは捨てる）
@@ -838,7 +842,7 @@ function wireLogs(base, rec){
   // 履歴の編集：その場で 日付・種別・内容 を直す（入力者はそのまま。直した記録はサーバーの「変更記録」に残る）
   document.querySelectorAll("[data-edit]").forEach(b=>b.addEventListener("click", ()=>{ const l=S.logs[b.dataset.edit]; const box=b.closest(".log"); if(!l || !box || box.querySelector(".logedit")) return;
     const ks=KINDS.includes(l.kind)||!l.kind? KINDS : [l.kind].concat(KINDS); const body=box.children[1]; const ed=document.createElement("div"); ed.className="logedit f"; ed.style.cssText="flex:1;min-width:0;display:flex;flex-direction:column;gap:10px";
-    ed.innerHTML=`<div class="grid2"><label>日付<input type="date" class="le-date" value="${esc(toISO(l.date))}"></label><label>種別<select class="le-kind">${ks.map(k=>`<option ${k===l.kind?"selected":""}>${esc(k)}</option>`).join("")}</select></label></div><label>内容<textarea class="le-text" style="min-height:120px"></textarea></label><div class="btns"><button class="btn primary le-save" type="button">保存</button> <button class="btn le-cancel" type="button">やめる</button></div>`;
+    ed.innerHTML=`<div class="grid2"><label>実施日<input type="date" class="le-date" value="${esc(toISO(l.date))}"></label><label>種別<select class="le-kind">${ks.map(k=>`<option ${k===l.kind?"selected":""}>${esc(k)}</option>`).join("")}</select></label></div><label>内容<textarea class="le-text" style="min-height:120px"></textarea></label><div class="btns"><button class="btn primary le-save" type="button">保存</button> <button class="btn le-cancel" type="button">やめる</button></div>`;
     ed.querySelector(".le-text").value=l.text||""; body.hidden=true; box.appendChild(ed);
     ed.querySelector(".le-cancel").addEventListener("click", ()=>{ ed.remove(); body.hidden=false; });
     ed.querySelector(".le-save").addEventListener("click", async ()=>{ const st=staff; if(!st){ toast("先に担当者を選んでください"); openStaff(true); return; }
@@ -1005,7 +1009,7 @@ function updateNewsBadge(){
 }
 function newsBar(){ const u=S.ready?unreadNews().length:0; return u? `<button type="button" class="newsbar">📰 新着ニュース ${u}件<span class="go">タップして確認 ›</span></button>` : ""; }
 // ---------- 画面の自動入れ替え（新しい画面が出たら、開き直さなくても新しくなる。入力中は入れ替えない） ----------
-const BUILD = "20261214r";
+const BUILD = "20261217a";
 async function checkBuild(){
   try{
     if(document.hidden) return;
