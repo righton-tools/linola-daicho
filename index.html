@@ -1009,7 +1009,7 @@ function updateNewsBadge(){
 }
 function newsBar(){ const u=S.ready?unreadNews().length:0; return u? `<button type="button" class="newsbar">📰 新着ニュース ${u}件<span class="go">タップして確認 ›</span></button>` : ""; }
 // ---------- 画面の自動入れ替え（新しい画面が出たら、開き直さなくても新しくなる。入力中は入れ替えない） ----------
-const BUILD = "20261217a";
+const BUILD = "20261217b";
 async function checkBuild(){
   try{
     if(document.hidden) return;
@@ -1113,11 +1113,13 @@ function viewNews(){
 const fixBar = () => (S.orphans||[]).length ? `<button type="button" class="fixbar">⚠ 行き先のない記録 ${S.orphans.length}件<span class="go">タップして直す ›</span></button>` : "";
 document.addEventListener("click", e=>{ if(e.target.closest && e.target.closest(".fixbar")) go("#/fix"); });
 // ---------- TimeTreeの予定 → 履歴の入れ忘れの催促（予定はサーバーが持つ。ここは出すだけ。人の名前は帯・一覧に出さない） ----------
-const TT_RULE = { "企面":["c",["面談","訪問"]], "外面":["w",["面談","訪問"]], "支援":["",["生活支援","訪問","面談"]], "入国":["",["入管","生活支援","訪問"]], "対応":["",null] };
+const TT_RULE = { "企面":["c",["面談","訪問","Zoom"]], "外面":["w",["面談","訪問","Zoom"]], "支援":["",["生活支援","訪問","面談","Zoom"]], "入国":["",["入管","生活支援","訪問","面談","Zoom"]], "対応":["",null] };
+// 訪問・面談・Zoom は、どの印でも、会社でも外国人の履歴でも「済み」（裏側の TT_ANY_ と同じ。2026/12/17）
+const TT_ANY = ["訪問","面談","Zoom"];
 const ttYmd = s => { const d=parseDate(s); return d? `${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,"0")}/${String(d.getDate()).padStart(2,"0")}` : ""; };
 const ttDay = s => { const d=parseDate(s); return d? `${d.getMonth()+1}月${d.getDate()}日(${"日月火水木金土"[d.getDay()]})` : String(s||""); };
 // サーバーが「まだ」と言った予定でも、この端末で履歴を入れた直後ならすぐ消す（決まりはサーバーと同じ）
-const ttDoneLocal = x => { const r=TT_RULE[x.mark]; if(!r) return false; return Object.values(S.logs).some(l=>{ const isW=l.type==="worker"; const w=isW?S.workers[l.wid]:null; if(!(l.cid===x.cid || (w && !w.moved && w.cid===x.cid))) return false; if(r[0] && !x.mk && (r[0]==="w")!==isW) return false; if(r[1] && !r[1].includes(l.kind)) return false; return ttYmd(l.date)>=x.date; }); };
+const ttDoneLocal = x => { const r=TT_RULE[x.mark]; if(!r) return false; return Object.values(S.logs).some(l=>{ const isW=l.type==="worker"; const w=isW?S.workers[l.wid]:null; if(!(l.cid===x.cid || (w && !w.moved && w.cid===x.cid))) return false; if(!TT_ANY.includes(l.kind)){ if(r[0] && !x.mk && (r[0]==="w")!==isW) return false; if(r[1] && !r[1].includes(l.kind)) return false; } return ttYmd(l.date)>=x.date; }); };
 const ttDue = () => { const t=S.tt; if(!S.ready||!t) return []; const now=Date.now(); return (t.items||[]).filter(x=>x.since<=now && !ttDoneLocal(x)).concat((t.unknown||[]).filter(x=>x.since<=now).map(x=>Object.assign({unk:true}, x))); };
 const ttStale = () => { const t=S.tt; if(!t) return ""; if(t.last && Date.now()-t.last<=13*3600000) return ""; const d=new Date((t.last||0)+9*3600000); return `<div class="banner ttstale">⚠ TimeTreeの読み込みが止まっています（${t.last?`最後：${d.getUTCMonth()+1}月${d.getUTCDate()}日 ${d.getUTCHours()}時`:"まだ一度も読み込んでいません"}）</div>`; };
 const ttBar = () => { const n=ttDue().length, q=((S.tt||{}).unknown||[]).length; return (n?`<button type="button" class="ttbar" data-ttgo="#/tt">📝 履歴がまだの予定 ${n}件<span class="go">タップして確認 ›</span></button>`:"")+(q?`<button type="button" class="ttbar q" data-ttgo="#/fix">📅 この予定はどの会社？ ${q}件<span class="go">タップして選ぶ ›</span></button>`:""); };
