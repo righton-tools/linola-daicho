@@ -193,6 +193,8 @@ body{overflow-x:clip;max-width:100%;overscroll-behavior-x:none}
 .summary.s3{grid-template-columns:repeat(3,1fr)}
 .summary.last{margin-bottom:12px}
 .tile{background:var(--surface);border-radius:var(--r);padding:10px 12px;box-shadow:var(--shadow)}
+.tile[data-tile]{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tile[data-tile]:active{opacity:.6}
 .tile b{display:block;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
 .tile span{font-size:11.5px;color:var(--muted)}
 .tile.warn b{color:var(--warn)}
@@ -418,9 +420,17 @@ const today = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.
 const parseDate = s => { if(!s) return null; const m=String(s).match(/(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/); return m? new Date(+m[1],+m[2]-1,+m[3]) : null; };
 const daysTo = s => { const d=parseDate(s); if(!d) return null; return Math.round((d - new Date().setHours(0,0,0,0))/864e5); };
 // 在留申請中：申請日が入国日より後で、有効期限が切れた／90日以内（＝更新申請中）。新しい有効期限が入れば自動で通常に戻る
-const applying = w => { const a=parseDate(w.applyDate), e=parseDate(w.entry); if(!a||!e||a<=e) return false; const n=daysTo(w.expiry); return n===null || n<=90; };
+// ただし申請日が有効期限より120日より前なら、前の回の申請（＝もう結果が出て、いまの期限になった）とみて、申請中にしない。古い申請日が残っていても期限の注意が消えないようにする（2026/12/18）
+const applying = w => { const a=parseDate(w.applyDate), e=parseDate(w.entry); if(!a||!e||a<=e) return false; const x=parseDate(w.expiry); if(!x) return true; if((x-a)/864e5>120) return false; return daysTo(w.expiry)<=90; };
+// 申請中のまま在留期限を過ぎた人：特例期間（期限の日から2か月）の残り日数。期限の前・申請中でない人は null
+const tokureiEnd = w => { const x=parseDate(w.expiry); if(!x) return null; let t=new Date(x.getFullYear(), x.getMonth()+2, x.getDate()); if(t.getDate()!==x.getDate()) t=new Date(x.getFullYear(), x.getMonth()+3, 0); return t; };
+const tokurei = w => { if(w.retired || !applying(w)) return null; const n=daysTo(w.expiry); if(n===null || n>=0) return null; return Math.round((tokureiEnd(w) - new Date().setHours(0,0,0,0))/864e5); };
+const applyPill = w => { const m=tokurei(w); if(m===null) return `<span class="pill acc">申請中</span>`; return m<0? `<span class="pill crit">申請中・特例期間切れ ${-m}日</span>` : `<span class="pill ${m<=30?"crit":"warn"}">申請中・特例あと${m}日</span>`; };
+// 検索のことば合わせ：ひらがな/カタカナ・全角/半角・大文字/小文字・空白・「・」のちがいを無視。空白で区切ると「全部を含む」
+const sKey = t => String(t||"").normalize("NFKC").toLowerCase().replace(/[\u3041-\u3096]/g, c=>String.fromCharCode(c.charCodeAt(0)+96)).replace(/[\s・･.\-－‐'’()（）]/g,"");
+const sHit = (q, fields) => { const ws=String(q||"").trim().split(/[\s　]+/).map(sKey).filter(Boolean); if(!ws.length) return true; const hay=fields.map(sKey).join("|"); return ws.every(x=>hay.includes(x)); };
 const exDays = w => applying(w) ? null : daysTo(w.expiry);
-const expiryPill = w => { if(w.retired) return `<span class="pill ret">退職</span>`; let p=w.pending?`<span class="pill warn">退職予定${w.retireDate?" "+esc(w.retireDate):""}</span> `:""; if(applying(w)) return p+`<span class="pill acc">申請中</span>`; const n=exDays(w); if(n===null) return p; if(n<0) return p+`<span class="pill crit">期限切れ ${-n}日</span>`; if(n<=90) return p+`<span class="pill warn">期限まで${n}日</span>`; if(w.expiryUpdated) return p+`<span class="pill ok">更新済</span>`; return p; };
+const expiryPill = w => { if(w.retired) return `<span class="pill ret">退職</span>`; let p=w.pending?`<span class="pill warn">退職予定${w.retireDate?" "+esc(w.retireDate):""}</span> `:""; if(applying(w)) return p+applyPill(w); const n=exDays(w); if(n===null) return p; if(n<0) return p+`<span class="pill crit">期限切れ ${-n}日</span>`; if(n<=90) return p+`<span class="pill warn">期限まで${n}日</span>`; if(w.expiryUpdated) return p+`<span class="pill ok">更新済</span>`; return p; };
 const toast = m => { const t=$("#toast"); t.textContent=m; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),2000); };
 const sortLogs = arr => arr.sort((a,b)=> (b.date||"").localeCompare(a.date||"") || (b.createdAt||"").localeCompare(a.createdAt||""));
 const lastLog = pred => { const l=Object.values(S.logs).filter(pred); return l.length? sortLogs(l)[0] : null; };
@@ -547,19 +557,21 @@ function viewHome(){
   $("#main").innerHTML = `
     ${ttStale()}${ttBar()}${pushBar()}${fixBar()}${entryBar()}
     <div class="summary s3">
-      <div class="tile"><b>${all.filter(c=>cWork.has(c.id)).length}</b><span>受入企業数</span></div>
-      <div class="tile"><b>${entered.length}</b><span>在職者</span></div>
-      <div class="tile"><b>${waiting.length}</b><span>入国前</span></div>
+      <div class="tile" data-tile="c:active"><b>${all.filter(c=>cWork.has(c.id)).length}</b><span>受入企業数</span></div>
+      <div class="tile" data-tile="w:work"><b>${entered.length}</b><span>在職者</span></div>
+      <div class="tile" data-tile="w:pre"><b>${waiting.length}</b><span>入国前</span></div>
     </div>
     <div class="cnt">在職者＝すでに国内で働いている人。入国前・退職（支援対象外）は入れていません。${cPreOnly?`入国前の人だけの企業 ${cPreOnly}社は、受入企業数に入れていません。`:""}</div>
     <div class="summary last">
-      <div class="tile ${warn90.length?"warn":""}"><b>${warn90.length}</b><span>90日以内</span></div>
-      <div class="tile ${soon.length?"warn":""}"><b>${soon.length}</b><span>30日以内</span></div>
-      <div class="tile ${applyN.length?"acc":""}"><b>${applyN.length}</b><span>申請中</span></div>
-      <div class="tile ${expired.length?"crit":""}"><b>${expired.length}</b><span>期限切れ</span></div>
+      <div class="tile ${warn.length?"warn":""}" data-tile="w:warn"><b>${warn.length}</b><span>90日以内</span></div>
+      <div class="tile ${soon.length?"warn":""}" data-tile="w:warn30"><b>${soon.length}</b><span>30日以内</span></div>
+      <div class="tile ${applyN.length?"acc":""}" data-tile="w:apply"><b>${applyN.length}</b><span>申請中</span></div>
+      <div class="tile ${expired.length?"crit":""}" data-tile="w:expired"><b>${expired.length}</b><span>期限切れ</span></div>
     </div>
+    <div class="cnt">数字を押すと、その人・会社の一覧が出ます。「90日以内」は「30日以内」の人も含みます。</div>
+    ${(()=>{ const tk=active.map(tokurei).filter(m=>m!==null&&m<=30); return tk.length? `<button type="button" class="newsbar ef" data-tile="w:apply">⚠ 申請中のまま期限切れ・特例期間の残り30日以内 ${tk.length}名<span class="go">タップして一覧 ›</span></button>` : ""; })()}
     ${mkGo()}
-    <div class="search"><input id="q" type="search" placeholder="${filt.mode==="w"?"外国人名・フリガナ・企業名で検索":"企業名・店舗・外国人名で検索"}" value="${esc(filt.q)}" autocomplete="off"></div>
+    <div class="search"><input id="q" type="search" placeholder="${filt.mode==="w"?"名前・通称・企業名・店舗で検索（空白で区切ると両方）":"企業名・店舗・外国人名で検索（空白で区切ると両方）"}" value="${esc(filt.q)}" autocomplete="off"></div>
     ${(()=>{ const FL=[["entry","入国フォロー"+(entryList().length?` ${entryList().length}`:"")],["follow","対応中"+(nFollow?` ${nFollow}`:"")],["due","対応期限7日以内"+(nDue?` ${nDue}`:"")],["active","在職者あり"],["work","在職"],["pre",filt.mode==="w"?"入国前":"入国前あり"],["expired","期限切れ"],["warn","90日以内"],["warn30","30日以内"],["warn120","120日以内"],["apply","申請中"],["pending","退職予定"],["retired",filt.mode==="w"?"退職":"退職者あり"],["mine","メインが自分"],["nomain","メイン未設定"]].filter(([k])=>HOME_FLAGS[filt.mode==="w"?"w":"c"].includes(k)).sort((a,b)=>{ const o=HOME_FLAGS[filt.mode==="w"?"w":"c"]; return o.indexOf(a[0])-o.indexOf(b[0]); });
       const chip=([k,l])=>`<button class="chip ${filt.flags.includes(k)?"on":""}" data-flag="${k}">${l}</button>`; const pick=ks=>FL.filter(x=>ks.includes(x[0])).map(chip).join("");
       const GR=[["g1","対応",pick(["entry","follow","due"]),"選んだものを「すべて満たす」"],["g2","在留期限",pick(["apply","warn120","warn","warn30","expired"]),"選んだものを「すべて満たす」"],["g3","在職・退職",pick(["active","work","pre","pending","retired"]),filt.mode==="w"?"「在職・入国前・退職」は、選んだものの「どれか」":"選んだものを「すべて満たす」"],["g4","担当",pick(["mine","nomain"]),"選んだものを「すべて満たす」"],["g5","地域",prefs.map(p=>`<button class="chip pref ${filt.prefs.includes(p)?"on":""}" data-pref="${esc(p)}">${esc(p)}</button>`).join(""),"選んだ都道府県の「どれか」"],["g6","アポ・営業",salesChips(),"営業どうし・アポどうしは「どれか」。営業とアポの両方を選ぶと「両方に当てはまる」"]].filter(g=>g[2]);
@@ -569,6 +581,7 @@ function viewHome(){
     <div class="empty" style="font-size:12px">参照元の更新: ${esc(S.refreshedAt)}${S.fromCache?"（端末保存のデータ・更新中）":""} · <a href="#" id="reload">最新を読み込む</a> · <a href="#/fix">名寄せ・ズレ確認</a> · <a href="#/vcf">電話帳に入れる</a></div>
     <button class="fab" data-go="#/newcompany">＋ 企業を追加</button>`;
   homeList();
+  document.querySelectorAll("[data-tile]").forEach(t=>t.addEventListener("click", ()=>{ const a=t.dataset.tile.split(":"); filt.mode=a[0]; filt.flags=[a[1]]; filt.prefs=[]; filt.q=""; render(); const el=$("#gbar")||$("#list"); if(el) el.scrollIntoView({behavior:"smooth",block:"start"}); }));
   const qi=$("#q"); let composing=false;
   qi.addEventListener("compositionstart", ()=>{ composing=true; });
   qi.addEventListener("compositionend", e=>{ composing=false; filt.q=e.target.value; homeList(); });
@@ -708,7 +721,7 @@ function homeList(){ homeGrpSync();
     if(has("retired") && !ws.some(w=>w.retired)) return false;
     if(has("active") && !ws.some(isWork)) return false;
     if(has("pre") && !ws.some(isPre)) return false;
-    if(q){ const hay=[c.name,...(c.alt||[]),c.store,c.city,c.pref,c.contact,...ws.map(w=>w.name+w.kana)].join(" ").toLowerCase(); if(!hay.includes(q.toLowerCase())) return false; }
+    if(q && !sHit(q,[c.name,...(c.alt||[]),c.store,c.city,c.pref,c.contact].concat(...ws.map(w=>[w.name,w.kana,w.nick,w.store])))) return false;
     return true;
   });
   if(has("follow")||has("due")) rows.sort((a,b)=>{ const fa=fmap[a.id], fb=fmap[b.id]; return ((fa.days??1e9)-(fb.days??1e9)) || (fb.level-fa.level); });
@@ -737,18 +750,19 @@ function homeListW(el){
     if(has("follow") && !(w.follow&&w.follow.open)) return false;
     if(has("due")){ const d=w.follow&&w.follow.open?daysTo(w.follow.next):null; if(!(d!==null&&d<=7)) return false; }
     if(has("mine") && !(staff && c.main===staff)) return false;
-    if(q){ const hay=[w.name,w.kana,w.nationality,c.name,...(c.alt||[]),c.store,c.city,c.pref].join(" ").toLowerCase(); if(!hay.includes(q)) return false; }
+    if(q && !sHit(q,[w.name,w.kana,w.nick,w.nationality,c.name,...(c.alt||[]),w.store||c.store,c.city,c.pref])) return false;
     return true; });
   const cn=w=>String((S.companies[w.cid]||{}).name||""); const ex=w=>{ const n=exDays(w); return n===null?1e9:n; }; const fd=w=>{ const d=w.follow&&w.follow.open?daysTo(w.follow.next):null; return d===null?1e9:d; };
   const byName=(a,b)=>cn(a).localeCompare(cn(b),"ja") || a.name.localeCompare(b.name);
   if(has("follow")||has("due")) rows.sort((a,b)=>(fd(a)-fd(b)) || byName(a,b));
   else if(has("expired")||has("warn")||has("warn30")||has("warn120")) rows.sort((a,b)=>(ex(a)-ex(b)) || byName(a,b));
+  else if(has("apply")){ const tk=w=>{ const m=tokurei(w); return m===null?1e9:m; }; rows.sort((a,b)=>(tk(a)-tk(b)) || byName(a,b)); }
   else rows.sort(byName);
   const k={work:0,pre:0,retired:0}; rows.forEach(w=>k[wState(w)]++);
   const cnt=$("#cnt"); if(cnt) cnt.textContent=`${rows.length}名（在職 ${k.work}・入国前 ${k.pre}${k.retired?`・退職 ${k.retired}`:""}）`;
   const MAX=400;
   el.innerHTML = rows.slice(0,MAX).map(w=>{ const c=S.companies[w.cid]||{};
-    return `<button class="row" data-go="#/w/${encodeURIComponent(w.id)}"><div class="body"><div class="t"><span class="nm">${esc(w.name)}</span>${statePill(w)}${followPill(w.follow)}${flagPill("worker",w.id)}${entryPill(w)}${expiryPill(w)}</div><div class="s">${esc(c.name||"（企業なし）")}${w.nationality?" · "+esc(w.nationality):""}${w.entry?" · 入国 "+esc(w.entry):""}</div></div><div class="n">›</div></button>`; }).join("") + (rows.length>MAX?`<div class="empty">多いので先頭${MAX}名だけ表示しています。検索か絞り込みで減らしてください</div>`:"") || `<div class="empty">該当する人がいません</div>`;
+    return `<button class="row" data-go="#/w/${encodeURIComponent(w.id)}"><div class="body"><div class="t"><span class="nm">${esc(w.name)}</span>${statePill(w)}${followPill(w.follow)}${flagPill("worker",w.id)}${entryPill(w)}${expiryPill(w)}</div><div class="s">${esc(c.name||"（企業なし）")}${w.store&&w.store.length<=24&&w.store!==c.name?" · "+esc(w.store):""}${w.nationality?" · "+esc(w.nationality):""}${w.entry?" · 入国 "+esc(w.entry):""}</div></div><div class="n">›</div></button>`; }).join("") + (rows.length>MAX?`<div class="empty">多いので先頭${MAX}名だけ表示しています。検索か絞り込みで減らしてください</div>`:"") || `<div class="empty">該当する人がいません</div>`;
   el.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click", ()=>go(b.dataset.go)));
 }
 
@@ -914,9 +928,10 @@ function viewCompany(id){
   $("#title").innerHTML=`<span class="brand">受入企業</span>${esc(c.name)}`;
   const ws=workersOf(id); const act=ws.filter(isWork), pre=ws.filter(isPre), ret=ws.filter(w=>w.retired);
   // 所属の外国人の行：名前（太字）の下に、項目ごとに分けて出す。通称・特徴は個人のページで書く
+const multiSt = new Set(ws.filter(w=>!w.retired).map(w=>w.store).filter(Boolean)).size>1;
 const sexJa = g => { const t=String(g||"").trim(); return (t==="男"||t==="女")? t+"性" : t; };
 const wInfo = (k,v,full) => `<div class="wi${full?" full":""}"><span class="wk">${k}</span><span class="wv${v?"":" no"}">${v? esc(v) : "—"}</span></div>`;
-const wrow = w => `<button class="row" data-go="#/w/${encodeURIComponent(w.id)}"><div class="body"><div class="whead"><span class="wth" data-ph="${esc(w.id)}">${thumbHtml(w)}</span><div class="whb"><div class="t"><span class="nm">${esc(w.name)}</span>${followPill(w.follow)}${flagPill("worker",w.id)}${entryPill(w)}${expiryPill(w)}</div>${w.kana?`<div class="s">${esc(w.kana)}</div>`:""}</div></div><div class="wgrid">${wInfo("通称",w.nick)}${wInfo("年齢",(ageOf(w)?ageOf(w)+"歳":"")+(w.birth?"（"+w.birth+"）":""))}${wInfo("性別",sexJa(w.gender))}${wInfo("日本語",w.jp)}${wInfo("国",w.nationality)}${wInfo("入国",w.entry)}${wInfo("特徴",w.trait,true)}</div></div><div class="n">›</div></button>`;
+const wrow = w => `<button class="row" data-go="#/w/${encodeURIComponent(w.id)}"><div class="body"><div class="whead"><span class="wth" data-ph="${esc(w.id)}">${thumbHtml(w)}</span><div class="whb"><div class="t"><span class="nm">${esc(w.name)}</span>${followPill(w.follow)}${flagPill("worker",w.id)}${entryPill(w)}${expiryPill(w)}</div>${w.kana?`<div class="s">${esc(w.kana)}</div>`:""}</div></div><div class="wgrid">${wInfo("通称",w.nick)}${wInfo("年齢",(ageOf(w)?ageOf(w)+"歳":"")+(w.birth?"（"+w.birth+"）":""))}${wInfo("性別",sexJa(w.gender))}${wInfo("日本語",w.jp)}${wInfo("国",w.nationality)}${wInfo("入国",w.entry)}${multiSt?wInfo("配属先",w.store,true):""}${wInfo("特徴",w.trait,true)}</div></div><div class="n">›</div></button>`;
   $("#main").innerHTML = `
     <div class="hero"><h2>${esc(c.name)}</h2><div class="sub">${esc([c.pref,c.city].filter(Boolean).join(" "))}${c.field?" · "+esc(c.field):""}${c.category?" · "+esc(c.category):""}</div>
       <div class="pills">${followPill(c.follow)}<span class="pill acc">在職 ${act.length}名</span>${pre.length?`<span class="pill pre">入国前 ${pre.length}名</span>`:""}${ret.length?`<span class="pill ret">退職 ${ret.length}名</span>`:""}${c.fee?`<span class="pill ok">支援費 ${esc(c.fee)}</span>`:""}</div>
@@ -1011,7 +1026,7 @@ function updateNewsBadge(){
 }
 function newsBar(){ const u=S.ready?unreadNews().length:0; return u? `<button type="button" class="newsbar">📰 新着ニュース ${u}件<span class="go">タップして確認 ›</span></button>` : ""; }
 // ---------- 画面の自動入れ替え（新しい画面が出たら、開き直さなくても新しくなる。入力中は入れ替えない） ----------
-const BUILD = "20261218c";
+const BUILD = "20261218d";
 async function checkBuild(){
   try{
     if(document.hidden) return;
@@ -1491,15 +1506,16 @@ function viewWorker(id){
   const n=exDays(w);
   $("#main").innerHTML=`
     <div class="hero"><div class="wphoto" id="wphoto"></div><h2>${esc(w.name)}</h2><div class="wgrid wg1">${wIt("通称",w.nick)}${wIt("フリガナ",w.kana)}${wIt("年齢",(ageOf(w)?ageOf(w)+"歳":"")+(w.birth?"（"+w.birth+"）":""))}${wIt("性別",sexJ(w.gender))}${wIt("国",w.nationality)}${wIt("日本語",w.jp)}</div>
-      <div class="pills">${followPill(w.follow)}${entryPill(w)}${w.prevCid?`<span class="pill acc">転職（前：${esc((S.companies[w.prevCid]||{}).name||"")}）</span>`:""}${w.retired?`<span class="pill ret">退職${w.retireDate?" "+esc(w.retireDate):""}</span>`:w.pending?`<span class="pill warn">退職予定${w.retireDate?" "+esc(w.retireDate):""}</span>`:(isPre(w)?`<span class="pill pre">入国前</span>`:`<span class="pill ok">在職中</span>`)}${w.jp?`<span class="pill acc">${esc(w.jp)}</span>`:""}${applying(w)&&!w.retired?'<span class="pill acc">申請中</span>':""}${n!==null&&!w.retired?(n<0?`<span class="pill crit">在留期限切れ</span>`:n<=90?`<span class="pill warn">在留期限まで${n}日</span>`:w.expiryUpdated?`<span class="pill ok">期限更新済（こちら入力）</span>`:""):""}</div>
+      <div class="pills">${followPill(w.follow)}${entryPill(w)}${w.prevCid?`<span class="pill acc">転職（前：${esc((S.companies[w.prevCid]||{}).name||"")}）</span>`:""}${w.retired?`<span class="pill ret">退職${w.retireDate?" "+esc(w.retireDate):""}</span>`:w.pending?`<span class="pill warn">退職予定${w.retireDate?" "+esc(w.retireDate):""}</span>`:(isPre(w)?`<span class="pill pre">入国前</span>`:`<span class="pill ok">在職中</span>`)}${w.jp?`<span class="pill acc">${esc(w.jp)}</span>`:""}${applying(w)&&!w.retired?applyPill(w):""}${n!==null&&!w.retired?(n<0?`<span class="pill crit">在留期限切れ</span>`:n<=90?`<span class="pill warn">在留期限まで${n}日</span>`:w.expiryUpdated?`<span class="pill ok">期限更新済（こちら入力）</span>`:""):""}</div>
       <div class="btns">${telBtn(w.tel)}${mapBtn(w.address)}<button class="btn" id="editW">${w.src==="own"?"情報を編集":"補足メモ・状態"}</button><button class="btn" data-go="#/c/${encodeURIComponent(w.cid)}">企業ページへ</button></div>
     </div>
     ${(()=>{ const f=entryFollow(w); return f&&!f.done? `<div class="banner ef">🛬 入国から${f.days}日。<b>${esc(f.label)}</b>の声かけ時期です。不安や困りごとを聞いて、対応履歴を追加すると通知が消えます。</div>` : ""; })()}
+    ${(()=>{ const m=tokurei(w); if(m===null) return ""; const t=tokureiEnd(w); return `<div class="banner ef">⚠ 在留期限（${esc(w.expiry)}）を過ぎて申請中です。結果が出るまでは、期限の日から2か月（<b>${t.getFullYear()}/${t.getMonth()+1}/${t.getDate()}</b>）までは今の資格のまま在留できます（特例期間・目安）。${m<0?"その日を過ぎています。至急、結果と新しい在留カードを確認してください。":`あと${m}日。それまでに結果が出たか確認してください。`}</div>`; })()}
     ${flagSection("worker", w)}
     ${lineSection("worker", w)}
     ${profSection(w)}
     <section class="sec"><div class="sec-h"><h2>基本情報${w.src==="ref"?"（Linola表より・参照のみ）":""}</h2></div><div class="card">
-      ${kv("受入企業",c.name)}${kv("配属先（受入店舗）",w.store||c.store)}${kv("国籍",w.nationality)}${kv("送出機関",w.agency)}${kv("分野",w.field)}${kv("生年月日",w.birth,true)}${kv("日本語",w.jp)}${kv("電話",w.tel,true)}${kv("住所",w.address)}
+      ${kv("受入企業",c.name)}${kv("配属先（受入店舗）",(w.store||c.store||"")+(w.store&&w.storeEst?"\n（進捗表のこの人の行は空欄です。同じ会社の上の行の店を出しています）":""))}${kv("国籍",w.nationality)}${kv("送出機関",w.agency)}${kv("分野",w.field)}${kv("生年月日",w.birth,true)}${kv("日本語",w.jp)}${kv("電話",w.tel,true)}${kv("住所",w.address)}
     </div></section>
     <section class="sec"><div class="sec-h"><h2>在留・申請</h2></div><div class="card">
       ${kv("在留カード",w.cardNo+(w.origCardNo?"\n（Linola表: "+w.origCardNo+"）":""),true)}${kv("有効期限",w.expiry+(w.expiryUpdated?"\n（Linola表: "+(w.origExpiry||"—")+"）":""),true)}${kv("入国日",w.entry,true)}${kv("申請日",w.applyDate,true)}${kv("申請番号",w.applyNo,true)}${kv("支援費",w.fee,true)}${kv("補足メモ",w.memo)}
