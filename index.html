@@ -380,7 +380,7 @@ let KEY_DONE = ""; try{ KEY_DONE = localStorage.getItem("linola.key") || ""; }ca
 // ---------- server ----------
 const API = "https://script.google.com/macros/s/AKfycbzqWNTd8wMVere3jQVfqRdQi_0kg4PGHdiqFtgvk-3yUNFaMkaUOG6_Su0JQIxcdXb5/exec";
 const call = async (fn, ...args) => {
-  const r = await fetch(API, { method:"POST", body: JSON.stringify({ fn, args }), redirect:"follow" });
+  const r = await fetch(API, { method:"POST", body: JSON.stringify({ fn, args, k: (URL_KEY || KEY_DONE || undefined), s: (staff || undefined) }), redirect:"follow" });
   const t = await r.text(); let j; try{ j = JSON.parse(t); }catch(e){ throw new Error("サーバー応答が不正です"); }
   if(!j.ok) throw new Error(j.error || "error"); if(!READ_FNS.includes(fn)) noteWrite(); return j.result;
 };
@@ -569,7 +569,7 @@ function viewHome(){
       <div class="tile ${expired.length?"crit":""}" data-tile="w:expired"><b>${expired.length}</b><span>期限切れ</span></div>
     </div>
     <div class="cnt">数字を押すと、その人・会社の一覧が出ます。「90日以内」は「30日以内」の人も含みます。</div>
-    ${(()=>{ const tk=active.map(tokurei).filter(m=>m!==null&&m<=30); return tk.length? `<button type="button" class="newsbar ef" data-tile="w:apply">⚠ 申請中のまま期限切れ・特例期間の残り30日以内 ${tk.length}名<span class="go">タップして一覧 ›</span></button>` : ""; })()}
+    ${(()=>{ const tk=active.map(tokurei).filter(m=>m!==null&&m<=30); return tk.length? `<button type="button" class="newsbar" data-tile="w:apply">⚠ 申請中のまま期限切れ・特例期間の残り30日以内 ${tk.length}名<span class="go">タップして一覧 ›</span></button>` : ""; })()}
     ${mkGo()}
     <div class="search"><input id="q" type="search" placeholder="${filt.mode==="w"?"名前・通称・企業名・店舗で検索（空白で区切ると両方）":"企業名・店舗・外国人名で検索（空白で区切ると両方）"}" value="${esc(filt.q)}" autocomplete="off"></div>
     ${(()=>{ const FL=[["entry","入国フォロー"+(entryList().length?` ${entryList().length}`:"")],["follow","対応中"+(nFollow?` ${nFollow}`:"")],["due","対応期限7日以内"+(nDue?` ${nDue}`:"")],["active","在職者あり"],["work","在職"],["pre",filt.mode==="w"?"入国前":"入国前あり"],["expired","期限切れ"],["warn","90日以内"],["warn30","30日以内"],["warn120","120日以内"],["apply","申請中"],["pending","退職予定"],["retired",filt.mode==="w"?"退職":"退職者あり"],["mine","メインが自分"],["nomain","メイン未設定"]].filter(([k])=>HOME_FLAGS[filt.mode==="w"?"w":"c"].includes(k)).sort((a,b)=>{ const o=HOME_FLAGS[filt.mode==="w"?"w":"c"]; return o.indexOf(a[0])-o.indexOf(b[0]); });
@@ -1026,7 +1026,7 @@ function updateNewsBadge(){
 }
 function newsBar(){ const u=S.ready?unreadNews().length:0; return u? `<button type="button" class="newsbar">📰 新着ニュース ${u}件<span class="go">タップして確認 ›</span></button>` : ""; }
 // ---------- 画面の自動入れ替え（新しい画面が出たら、開き直さなくても新しくなる。入力中は入れ替えない） ----------
-const BUILD = "20261218d";
+const BUILD = "20261218e";
 async function checkBuild(){
   try{
     if(document.hidden) return;
@@ -1113,7 +1113,7 @@ function viewReport(){
   document.querySelectorAll("[data-rpts]").forEach(b=>b.addEventListener("click", ()=>{ S.rptSel={date:sel.date, no:Number(b.dataset.rpts)}; viewReport(); }));
 }
 function injectNewsBar(){ const b=newsBar(); if(b) $("#main").insertAdjacentHTML("afterbegin", b); }
-document.addEventListener("click", e=>{ if(e.target.closest && e.target.closest(".newsbar") && !e.target.closest(".efbar")) go("#/news"); });
+document.addEventListener("click", e=>{ if(e.target.closest && e.target.closest(".newsbar") && !e.target.closest(".efbar,[data-tile]")) go("#/news"); });
 function viewNews(){
   $("#title").innerHTML=`<span class="brand">特定技能</span>ニュース`;
   const n=S.news||{items:[]}; const un=new Set(unreadNews().map(x=>x.id)); const st=n.status;
