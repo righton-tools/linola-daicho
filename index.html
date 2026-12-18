@@ -927,7 +927,7 @@ const wrow = w => `<button class="row" data-go="#/w/${encodeURIComponent(w.id)}"
     ${flagSection("company", c)}
     ${lineSection("company", c)}
     <section class="sec"><div class="sec-h"><h2>企業情報${c.src==="ref"?"（Linola表より・参照のみ）":""}</h2></div><div class="card">
-      ${c.alt&&c.alt.length?kv("まとめた別名",c.alt.join("\n")):""}${mkFrom(id)}${salesKv(c)}${kv("受入店舗",c.store)}${kv("代表者",c.rep)}${kv("担当者",c.contact)}${kv("連絡先",c.tel,true)}${kv("メール",c.email,true)}${kv("勤務地",c.workplace)}${kv("支援費(税込)",c.fee,true)}${kv("補足メモ",c.memo)}
+      ${c.alt&&c.alt.length?kv("まとめた別名",c.alt.join("\n")):""}${mkFrom(id)}${salesKv(c)}${kv("代表者",c.rep)}${kv("担当者",c.contact)}${kv("連絡先",c.tel,true)}${kv("メール",c.email,true)}${kv("勤務地",c.workplace)}${kv("支援費(税込)",c.fee,true)}${kv("補足メモ",c.memo)}
     </div></section>
     ${adSection(id)}
     ${ctSection(id)}
@@ -1011,7 +1011,7 @@ function updateNewsBadge(){
 }
 function newsBar(){ const u=S.ready?unreadNews().length:0; return u? `<button type="button" class="newsbar">📰 新着ニュース ${u}件<span class="go">タップして確認 ›</span></button>` : ""; }
 // ---------- 画面の自動入れ替え（新しい画面が出たら、開き直さなくても新しくなる。入力中は入れ替えない） ----------
-const BUILD = "20261218a";
+const BUILD = "20261218b";
 async function checkBuild(){
   try{
     if(document.hidden) return;
@@ -1499,7 +1499,7 @@ function viewWorker(id){
     ${lineSection("worker", w)}
     ${profSection(w)}
     <section class="sec"><div class="sec-h"><h2>基本情報${w.src==="ref"?"（Linola表より・参照のみ）":""}</h2></div><div class="card">
-      ${kv("受入企業",c.name)}${kv("国籍",w.nationality)}${kv("送出機関",w.agency)}${kv("分野",w.field)}${kv("生年月日",w.birth,true)}${kv("日本語",w.jp)}${kv("電話",w.tel,true)}${kv("住所",w.address)}
+      ${kv("受入企業",c.name)}${kv("配属先（受入店舗）",w.store||c.store)}${kv("国籍",w.nationality)}${kv("送出機関",w.agency)}${kv("分野",w.field)}${kv("生年月日",w.birth,true)}${kv("日本語",w.jp)}${kv("電話",w.tel,true)}${kv("住所",w.address)}
     </div></section>
     <section class="sec"><div class="sec-h"><h2>在留・申請</h2></div><div class="card">
       ${kv("在留カード",w.cardNo+(w.origCardNo?"\n（Linola表: "+w.origCardNo+"）":""),true)}${kv("有効期限",w.expiry+(w.expiryUpdated?"\n（Linola表: "+(w.origExpiry||"—")+"）":""),true)}${kv("入国日",w.entry,true)}${kv("申請日",w.applyDate,true)}${kv("申請番号",w.applyNo,true)}${kv("支援費",w.fee,true)}${kv("補足メモ",w.memo)}
