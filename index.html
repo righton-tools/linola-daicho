@@ -432,7 +432,7 @@ const statePill = w => w.retired ? "" : isPre(w) ? `<span class="pill pre">入�
 const HIT = { entry:["入国フォロー", w=>{ const f=entryFollow(w); return !!(f&&!f.done); }], active:["在職", w=>isWork(w)], pre:["入国前", w=>isPre(w)],
   expired:["期限切れ", w=>{ const n=exDays(w); return !w.retired && n!==null && n<0; }], warn:["90日以内", w=>{ const n=exDays(w); return !w.retired && n!==null && n>=0 && n<=90; }], warn30:["30日以内", w=>{ const n=exDays(w); return !w.retired && n!==null && n>=0 && n<=30; }], warn120:["120日以内", w=>{ const n=exDays(w); return !w.retired && n!==null && n>=0 && n<=120; }],
   apply:["申請中", w=>!w.retired && applying(w)], pending:["退職予定", w=>!w.retired && !!w.pending], retired:["退職", w=>!!w.retired] };
-const HOME_FLAGS = { c:["entry","follow","due","active","pre","expired","warn","warn30","warn120","apply","pending","retired","mine","nomain"], w:["work","pre","retired","entry","follow","due","expired","warn","warn30","warn120","apply","pending","mine"] };
+const HOME_FLAGS = { c:["entry","follow","due","active","pre","apply","warn120","warn","warn30","expired","pending","retired","mine","nomain"], w:["work","pre","retired","entry","follow","due","apply","warn120","warn","warn30","expired","pending","mine"] };
 const workersOf = cid => Object.values(S.workers).filter(w=>w.cid===cid).sort((a,b)=> (a.retired-b.retired) || (isPre(a)-isPre(b)) || a.name.localeCompare(b.name));
 const setStaff = v => { staff=v; try{localStorage.setItem("linola.staff",staff);}catch(e){} };
 // 記載日＝履歴を保存した日（登録日時から自動。画面で付けたISOは端末の時刻で日付にする）
@@ -562,7 +562,7 @@ function viewHome(){
     <div class="search"><input id="q" type="search" placeholder="${filt.mode==="w"?"外国人名・フリガナ・企業名で検索":"企業名・店舗・外国人名で検索"}" value="${esc(filt.q)}" autocomplete="off"></div>
     ${(()=>{ const FL=[["entry","入国フォロー"+(entryList().length?` ${entryList().length}`:"")],["follow","対応中"+(nFollow?` ${nFollow}`:"")],["due","対応期限7日以内"+(nDue?` ${nDue}`:"")],["active","在職者あり"],["work","在職"],["pre",filt.mode==="w"?"入国前":"入国前あり"],["expired","期限切れ"],["warn","90日以内"],["warn30","30日以内"],["warn120","120日以内"],["apply","申請中"],["pending","退職予定"],["retired",filt.mode==="w"?"退職":"退職者あり"],["mine","メインが自分"],["nomain","メイン未設定"]].filter(([k])=>HOME_FLAGS[filt.mode==="w"?"w":"c"].includes(k)).sort((a,b)=>{ const o=HOME_FLAGS[filt.mode==="w"?"w":"c"]; return o.indexOf(a[0])-o.indexOf(b[0]); });
       const chip=([k,l])=>`<button class="chip ${filt.flags.includes(k)?"on":""}" data-flag="${k}">${l}</button>`; const pick=ks=>FL.filter(x=>ks.includes(x[0])).map(chip).join("");
-      const GR=[["g1","対応",pick(["entry","follow","due"]),"選んだものを「すべて満たす」"],["g2","在留期限",pick(["expired","warn30","warn","warn120","apply"]),"選んだものを「すべて満たす」"],["g3","在職・退職",pick(["active","work","pre","pending","retired"]),filt.mode==="w"?"「在職・入国前・退職」は、選んだものの「どれか」":"選んだものを「すべて満たす」"],["g4","担当",pick(["mine","nomain"]),"選んだものを「すべて満たす」"],["g5","地域",prefs.map(p=>`<button class="chip pref ${filt.prefs.includes(p)?"on":""}" data-pref="${esc(p)}">${esc(p)}</button>`).join(""),"選んだ都道府県の「どれか」"],["g6","アポ・営業",salesChips(),"営業どうし・アポどうしは「どれか」。営業とアポの両方を選ぶと「両方に当てはまる」"]].filter(g=>g[2]);
+      const GR=[["g1","対応",pick(["entry","follow","due"]),"選んだものを「すべて満たす」"],["g2","在留期限",pick(["apply","warn120","warn","warn30","expired"]),"選んだものを「すべて満たす」"],["g3","在職・退職",pick(["active","work","pre","pending","retired"]),filt.mode==="w"?"「在職・入国前・退職」は、選んだものの「どれか」":"選んだものを「すべて満たす」"],["g4","担当",pick(["mine","nomain"]),"選んだものを「すべて満たす」"],["g5","地域",prefs.map(p=>`<button class="chip pref ${filt.prefs.includes(p)?"on":""}" data-pref="${esc(p)}">${esc(p)}</button>`).join(""),"選んだ都道府県の「どれか」"],["g6","アポ・営業",salesChips(),"営業どうし・アポどうしは「どれか」。営業とアポの両方を選ぶと「両方に当てはまる」"]].filter(g=>g[2]);
       return `<div class="gbar" id="gbar"><button class="chip ${!filt.flags.length&&!filt.prefs.length?"on":""}" data-clear="1">すべて</button>${GR.map(g=>`<button type="button" class="grp" data-grp="${g[0]}">${g[1]}<b></b><i>▾</i></button>`).join("")}</div>${GR.map(g=>`<div class="gpanel" data-gp="${g[0]}" hidden>${g[2]}<div class="gh">複数選べます（${g[3]}）</div></div>`).join("")}<div class="gsel" id="gsel"></div>`; })()}
     <div class="rbar"><div class="cnt" id="cnt"></div><div class="hmode"><button type="button" data-mode="c" class="${filt.mode!=="w"?"on":""}">企業別</button><button type="button" data-mode="w" class="${filt.mode==="w"?"on":""}">個人別</button></div></div>
     <div class="list" id="list"></div>
@@ -1011,7 +1011,7 @@ function updateNewsBadge(){
 }
 function newsBar(){ const u=S.ready?unreadNews().length:0; return u? `<button type="button" class="newsbar">📰 新着ニュース ${u}件<span class="go">タップして確認 ›</span></button>` : ""; }
 // ---------- 画面の自動入れ替え（新しい画面が出たら、開き直さなくても新しくなる。入力中は入れ替えない） ----------
-const BUILD = "20261218b";
+const BUILD = "20261218c";
 async function checkBuild(){
   try{
     if(document.hidden) return;
