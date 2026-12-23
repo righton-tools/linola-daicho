@@ -450,11 +450,11 @@ const kisaiOf = s => { s=String(s||""); let y,m,d; if(/T/.test(s)){ const t=new 
 const toISO = s => { const d=parseDate(s); return d? `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}` : ""; };
 const followOf = c => { const list=[c.follow, ...workersOf(c.id).map(w=>w.follow)].filter(f=>f&&f.open).map(f=>Object.assign({}, f, {days:daysTo(f.next)})); if(!list.length) return null; list.sort((a,b)=>((a.days??1e9)-(b.days??1e9)) || (b.level-a.level)); return list[0]; };
 // 入国直後フォロー：入国日から7日（1週間）・30日（1ヵ月）を過ぎたら声かけ時期。節目の3日前以降に対応履歴が無い間は通知を出し続ける（1週間は29日目まで、1ヵ月は59日目まで）
-const entryFollow = w => { if(!w||w.retired) return null; const d=parseDate(w.entry); if(!d) return null; const n=Math.floor((new Date().setHours(0,0,0,0)-d)/864e5); if(n<7||n>=60) return null; const ms = n>=30 ? {key:"m1",label:"入国1ヵ月",at:30} : {key:"w1",label:"入国1週間",at:7}; const since=new Date(d); since.setDate(since.getDate()+ms.at-3); const done=Object.values(S.logs).some(l=>l.wid===w.id && (parseDate(l.date)||0)>=since); return Object.assign({days:n, done}, ms); };
+const entryFollow = w => { if(!w||w.retired) return null; const d=parseDate(w.entry); if(!d) return null; const n=Math.floor((new Date().setHours(0,0,0,0)-d)/864e5); if(n<7||n>=60) return null; const ms = n>=30 ? {key:"m1",label:"入国1ヵ月",at:30} : {key:"w1",label:"入国1週間",at:7}; const since=new Date(d); since.setDate(since.getDate()+ms.at-3); const done=Object.values(S.logs).some(l=>l.wid===w.id && (parseDate(l.date)||0)>=since); return Object.assign({days:n, done, since}, ms); };
 const entryList = () => S.ready ? Object.values(S.workers).map(w=>({w, f:entryFollow(w)})).filter(x=>x.f&&!x.f.done) : [];
 const entryPill = w => { const f=entryFollow(w); return f&&!f.done? `<span class="pill ef">${f.label}</span>` : ""; };
-const entryBar = () => { const l=entryList(); if(!l.length) return ""; const a=l.filter(x=>x.f.key==="w1").length, b=l.length-a; return `<button type="button" class="newsbar ef efbar">🛬 入国フォロー ${l.length}名（1週間 ${a}・1ヵ月 ${b}）<span class="go">タップして一覧 ›</span></button>`; };
-document.addEventListener("click", e=>{ if(e.target.closest && e.target.closest(".efbar")){ filt.flags=["entry"]; filt.prefs=[]; filt.q=""; render(); const el=$("#list"); if(el) el.scrollIntoView({behavior:"smooth",block:"start"}); } });
+const entryBar = () => { const l=entryList(); if(!l.length) return ""; const a=l.filter(x=>x.f.key==="w1").length, b=l.length-a; return `<button type="button" class="newsbar ef efbar">🛬 入国フォロー ${l.length}名（1週間 ${a}・1ヵ月 ${b}）<span class="go">タップしてまとめて完了 ›</span></button>`; };
+document.addEventListener("click", e=>{ if(e.target.closest && e.target.closest(".efbar")) go("#/entry"); });
 // メイン担当（企業ごとに1名・窓口の目安）と、LINEトークのひも付け
 const mainPill = c => c&&c.main ? `<span class="pill main">メイン：${esc(String(c.main).split(/[\s　]/)[0])}</span>` : "";
 const patchCache = fn => { try{ const k=JSON.parse(localStorage.getItem("linola.cache")||"null"); if(k){ fn(k); localStorage.setItem("linola.cache", JSON.stringify(k)); } }catch(_){} };
@@ -480,13 +480,13 @@ const followPill = f => { if(!f||!f.open) return ""; const d=("days" in f)? f.da
 function route(){ const h=location.hash.replace(/^#\/?/,""); const p=h.split("/"); return {view:p[0]||"home", id:decodeURIComponent(p[1]||"")}; }
 const go = h => { location.hash=h; };
 window.addEventListener("hashchange", ()=>{ window.scrollTo(0,0); render(); });
-$("#back").addEventListener("click", ()=>{ const r=route(); if(r.view==="w"){ const w=S.workers[r.id]; go(w? `#/c/${encodeURIComponent(w.cid)}` : "#/"); } else if(r.view==="newworker"){ go(`#/c/${encodeURIComponent(r.id)}`); } else if(r.view==="prec"||r.view==="newpre"){ go("#/pre"); } else if(r.view==="m"||r.view==="newmk"){ go("#/mk"); } else if(r.view==="report" && hqOk()){ go("#/hq"); } else go("#/"); });
+$("#back").addEventListener("click", ()=>{ const r=route(); if(r.view==="w"){ const w=S.workers[r.id]; go(w? `#/c/${encodeURIComponent(w.cid)}` : "#/"); } else if(r.view==="newworker"){ go(`#/c/${encodeURIComponent(r.id)}`); } else if(r.view==="prec"||r.view==="newpre"){ go("#/pre"); } else if(r.view==="m"||r.view==="newmk"){ go("#/mk"); } else if(r.view==="report" && hqOk()){ go("#/hq"); } else if(r.view==="entry" && r.id){ go(S.workers[r.id]? `#/w/${encodeURIComponent(r.id)}` : `#/c/${encodeURIComponent(r.id)}`); } else go("#/"); });
 $("#staffBtn").addEventListener("click", ()=>openStaff(false));
 // ---------- 更新（手動ボタン・引っぱって更新・復帰時/定期の自動更新） ----------
 // 入力・選択の途中か（途中なら自動の更新をしない＝描き直しで入力や選んだ会社が消えるのを防ぐ）：開いている入力欄がある／会社などを選びかけ／フォームの中身が最初と違う
 const formDirty=()=>{ if([...document.querySelectorAll("#main .picked")].some(e=>e.offsetParent && e.textContent.trim()!=="未選択")) return true;
   return [...document.querySelectorAll("#main form input, #main form textarea, #main form select, #main .f input, #main .f textarea, #main .f select")].some(e=>{ if(e.disabled || !e.offsetParent) return false; if(e.type==="checkbox"||e.type==="radio") return e.checked!==e.defaultChecked; if(e.tagName==="SELECT"){ const d=[...e.options].findIndex(o=>o.defaultSelected); return e.selectedIndex!==(d<0?0:d); } return e.value!==e.defaultValue; }); };
-const busyInput=()=>{ if(document.querySelector(".logedit,#fform[data-open],#tf:not([hidden])") || formDirty()) return true; const a=document.activeElement; return !!(a && (a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.tagName==="SELECT")); };
+const busyInput=()=>{ if(enBusy || (route().view==="entry" && enDirty())) return true; if(document.querySelector(".logedit,#fform[data-open],#tf:not([hidden])") || formDirty()) return true; const a=document.activeElement; return !!(a && (a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.tagName==="SELECT")); };
 async function refresh(manual){ if(S.loading) return; if(!manual && busyInput()) return; S.loading=true; const b=$("#refreshBtn"); b.classList.add("spin"); try{ await load(true, manual, !manual); if(manual) toast("最新に更新しました"); } finally { S.loading=false; b.classList.remove("spin"); } }
 $("#refreshBtn").addEventListener("click", ()=>refresh(true));
 document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible" && Date.now()-(S.lastFetch||0)>60000) refresh(false); });
@@ -526,6 +526,7 @@ function render(){
   if(!S.ready){ $("#main").innerHTML=`<div class="empty">読み込み中…</div>`; $("#title").innerHTML=`<span class="brand">Linola 特定技能</span>支援台帳`; return; }
   if(r.view==="fix") return viewFix();
   if(r.view==="vcf") return viewVcf();
+  if(r.view==="entry") return viewEntry(r.id);
   if(r.view==="tt") return viewTT();
   if(r.view==="mk") return viewMikomiList();
   if(r.view==="m") return viewMikomi(r.id);
@@ -652,6 +653,64 @@ function vcfSave(txt, share){ const name="Linola-contacts.vcf"; try{ const f=new
 function vcfNums(txt){ const out=new Set(); String(txt||"").split(String.fromCharCode(10)).forEach(l=>{ const i=l.indexOf(":"); if(i<0) return; const h=l.slice(0,i).toUpperCase().split(";")[0]; if(h!=="TEL" && !(h.indexOf("ITEM")===0 && h.slice(-4)===".TEL")) return; const d=vcfNorm(l.slice(i+1)); if(d.length>=9) out.add(d); }); return out; }
 let vcfOff={};   // チェックを外した相手（＝もう電話帳にある相手）。画面を開いている間だけ覚える
 let vcfHave=null, vcfHaveMsg="";   // 読み込んだ「いまの電話帳」の番号（画面を開いている間だけ。保存しない）
+// 入国フォローをまとめて完了にする（#/entry＝全員、#/entry/会社か本人の番号＝その人だけを選んだ状態で開く）。
+// 1人ずつの対応履歴を同じ内容で足すだけ。裏側・データの形は今までの「履歴を追加」と同じ
+let enBusy=false, enStale=false, enFor=null, enSel={}, enMsg="", enVal={date:"", kind:"", text:""};
+const enReset = id => { enFor=id; enSel={}; enMsg=""; enVal={date:today(), kind:"", text:""}; };
+// 保存の返事が届かなかった後、いまの中身を取り直す。取り直せるまで（enStale）は次の保存をさせない＝二重に入れない
+const enSync = async () => { const t0=S.lastFetch; await new Promise(r=>setTimeout(r,1500)); await load(true, true); enStale = S.lastFetch===t0; return !enStale; };
+const enDirty = () => !!(Object.values(enSel).some(Boolean) || enVal.kind || enVal.text.trim());
+window.addEventListener("hashchange", ()=>{ if(!enBusy && route().view!=="entry") enFor=null; });
+function viewEntry(id){
+  $("#title").innerHTML=`<span class="brand">支援台帳</span>入国フォローを完了にする`;
+  const list=entryList().filter(x=>!id || x.w.id===id || x.w.cid===id);
+  if(enFor!==id){ enReset(id); if(id) list.forEach(x=>{ enSel[x.w.id]=true; }); }
+  Object.keys(enSel).forEach(k=>{ if(!list.some(x=>x.w.id===k)) delete enSel[k]; });
+  const all=`<div class="empty" style="font-size:12.5px"><a href="#/entry">ほかの会社もふくめて全員を見る</a></div>`;
+  if(!list.length){ enReset(id); $("#main").innerHTML=`<div class="empty">${id?"この相手の":""}入国フォローは、すべて完了しています。</div>${id&&entryList().length?all:""}`; return; }
+  const gs=[]; list.slice().sort((a,b)=>{ const n=x=>String((S.companies[x.w.cid]||{}).name||""); return n(a).localeCompare(n(b),"ja") || String(a.w.cid).localeCompare(String(b.w.cid)) || a.w.name.localeCompare(b.w.name); }).forEach(x=>{ let g=gs[gs.length-1]; if(!g || g.cid!==x.w.cid){ g={cid:x.w.cid, name:(S.companies[x.w.cid]||{}).name||"（企業未設定）", xs:[]}; gs.push(g); } g.xs.push(x); });
+  const LB="display:flex;align-items:center;gap:10px;padding:11px 0;cursor:pointer", CB="width:22px;height:22px;flex:none", md=d=>`${d.getMonth()+1}/${d.getDate()}`;
+  $("#main").innerHTML=`
+    <div class="banner info">声かけが終わった人にチェックを入れて、下のボタンを押すと、1人ずつの対応履歴に同じ内容が入り、入国フォローの通知が消えます。</div>
+    <div id="enList">${gs.map((g,i)=>`<div class="card" style="padding-top:4px;padding-bottom:4px;margin-bottom:8px"><label style="${LB};font-weight:600;border-bottom:1px solid var(--line)"><input type="checkbox" style="${CB}" data-eg="${i}"><span style="flex:1;min-width:0">${esc(g.name)}（${g.xs.length}名）</span></label>
+      ${g.xs.map(x=>`<label style="${LB}"><input type="checkbox" style="${CB}" data-ei="${esc(x.w.id)}"><span style="flex:1;min-width:0">${esc(x.w.name)}<span style="display:block;font-size:12px;color:var(--muted)">入国 ${esc(x.w.entry)}（${x.f.days}日）・${md(x.f.since)}以降の連絡で完了</span></span><span class="pill ef">${esc(x.f.label)}</span></label>`).join("")}</div>`).join("")}</div>
+    <div class="card"><form class="f" id="enForm">
+      <div class="grid2"><label>実施日（連絡した日）<input name="date" type="date" value="${esc(enVal.date)}" max="${today()}" required></label>
+        <label>種別（連絡の方法）<select name="kind" required><option value="">選んでください</option>${KINDS.map(k=>`<option ${k===enVal.kind?"selected":""}>${esc(k)}</option>`).join("")}</select></label></div>
+      <label>内容（空でもOK。書くと、選んだ人全員に同じ文が入ります）<textarea name="text" placeholder="例：全員元気。困りごとなし">${esc(enVal.text)}</textarea></label>
+      <div style="font-size:12.5px;color:var(--muted)">入力者：${esc(staff||"未設定")}。LINEで連絡した時は「その他」を選び、内容に「LINE」と書いてください。まちがえた時は、本人のページの対応履歴から消すと元に戻ります。</div>
+      <div class="banner ef" id="enMsg" style="margin:0" ${enMsg?"":"hidden"}>${esc(enMsg)}</div>
+      <div class="banner info" id="enNote" style="margin:0" hidden></div>
+      <div class="btns"><button class="btn primary" id="enGo" type="submit" style="width:100%"></button></div>
+    </form></div>${id&&entryList().length>list.length?all:""}`;
+  const picked=()=>list.filter(x=>enSel[x.w.id]), say=m=>{ enMsg=m; const el=$("#enMsg"); el.textContent=m; el.hidden=!m; };
+  const sync=()=>{ const n=picked().length, b=$("#enGo"); b.disabled=!n; b.textContent=n? `✅ 選んだ${n}名を完了にする` : "完了にする人を選んでください";
+    // 入国27日目より後の連絡は、1ヵ月フォローの分も済みになる（通知の決まり）。黙って済みにならないよう知らせる
+    const dd=parseDate(enVal.date), m1=picked().filter(x=>{ if(x.f.key!=="w1" || !dd) return false; const s=parseDate(x.w.entry); s.setDate(s.getDate()+27); return dd>=s; }), nt=$("#enNote"); nt.hidden=!m1.length; nt.textContent=m1.length? `${m1[0].w.name}さん${m1.length>1?`ほか${m1.length-1}名`:""}は、この日付だと「入国1ヵ月」の分も済みの扱いになり、1ヵ月の通知は出ません。` : "";
+    if(enBusy){ b.textContent="保存中…"; document.querySelectorAll("#enForm input,#enForm select,#enForm textarea,#enForm button,#enList input").forEach(x=>{ x.disabled=true; }); }
+    document.querySelectorAll("#enList [data-ei]").forEach(c=>{ c.checked=!!enSel[c.dataset.ei]; });
+    document.querySelectorAll("#enList [data-eg]").forEach(c=>{ const g=gs[Number(c.dataset.eg)], k=g.xs.filter(x=>enSel[x.w.id]).length; c.checked=k===g.xs.length; c.indeterminate=k>0&&k<g.xs.length; }); };
+  $("#enList").addEventListener("change", e=>{ const t=e.target; if(t.dataset.ei) enSel[t.dataset.ei]=t.checked; else if(t.dataset.eg!==undefined) gs[Number(t.dataset.eg)].xs.forEach(x=>{ enSel[x.w.id]=t.checked; }); if(!enStale) say(""); sync(); });
+  const form=$("#enForm"), E=form.elements, keep=()=>{ enVal={date:E.date.value, kind:E.kind.value, text:E.text.value}; };
+  const edit=()=>{ keep(); if(!enStale) say(""); sync(); }; form.addEventListener("input", edit); form.addEventListener("change", edit); sync();
+  form.addEventListener("submit", async e=>{ e.preventDefault(); if(enBusy) return; keep();
+    if(enStale){ enBusy=true; sync(); $("#enGo").textContent="最新を確かめています…"; const ok=await enSync(); enBusy=false; enMsg= ok? "最新を確かめました。まだ一覧に出ている人だけ、もう一度押してください。" : "まだ最新を取り直せません。電波の良い所で、もう一度押してください（二重に入らないよう、保存はしていません）。"; if(route().view==="entry") render(); return; }
+    say(""); const st=staff, xs=picked(); if(!xs.length) return;
+    if(!st){ toast("先に担当者を選んでください"); openStaff(true); return; }
+    const d=parseDate(enVal.date); if(!d){ toast("実施日を入れてください"); return; }
+    // 早すぎる日付では完了にならない（通知が消えない）ので、保存の前に止める
+    const ng=xs.filter(x=>d<x.f.since); if(ng.length){ say(`${ng[0].w.name}さん${ng.length>1?`ほか${ng.length-1}名`:""}は、${md(ng[0].f.since)}以降の実施日でないと完了になりません。日付を直すか、その人のチェックを外してください。`); return; }
+    const {date,kind}=enVal, memo=enVal.text.trim(), b=$("#enGo"); let n=0; enBusy=true; form.querySelectorAll("input,select,textarea,button").forEach(x=>{ x.disabled=true; }); document.querySelectorAll("#enList input").forEach(x=>{ x.disabled=true; });
+    try{ for(const x of xs){ b.textContent=`保存中… ${n+1}/${xs.length}`; const w=x.w;
+        const data={type:"worker", cid:w.cid, cname:(S.companies[w.cid]||{}).name||"", wid:w.id, wname:w.name, date, kind, staff:st, text:`【${x.f.label}フォロー 完了】${memo}`};
+        const lid=await call("addLog", data); S.logs[lid]=Object.assign({id:lid, createdAt:new Date().toISOString()}, data); delete enSel[w.id]; n++; }
+      enReset(id); toast(`${n}名の入国フォローを完了にしました`); }
+    catch(err){ // 返事だけ届かず保存はできていた場合に二重に入れないよう、いまの中身を取り直してから残りを出す
+      const b2=$("#enGo"); if(b2) b2.textContent="最新を確かめています…"; const ok=await enSync(), rest=`${n}名は完了にしました。残り${xs.length-n}名は保存できたか分かりません（${err.message||err}）。`;
+      enMsg=rest+(ok? "まだ一覧に出ている人だけ、もう一度押してください。" : "最新も取り直せませんでした。電波の良い所で、もう一度押してください（先に最新を確かめます）。");
+      if(route().view!=="entry") toast("入国フォローの一部が保存できていません。一覧を確かめてください"); }
+    finally{ enBusy=false; if(route().view==="entry") render(); else enFor=null; } });
+}
 function viewVcf(){ $("#title").innerHTML=`<span class="brand">台帳の手入れ</span>電話帳に入れる`;
   const P=vcfPick(); const sel=()=>P.todo.filter(x=>!vcfOff[x.k]), off=()=>P.todo.filter(x=>vcfOff[x.k]); let last=[], lastN="";
   const cnt=xs=>vcfCnt(xs.filter(x=>x.t==="co").length, xs.filter(x=>x.t!=="co").length);
@@ -939,6 +998,7 @@ const wrow = w => `<button class="row" data-go="#/w/${encodeURIComponent(w.id)}"
         <div class="note">窓口の目安です（責任はチーム全員で持ちます）。${(()=>{ if(c.main) return ""; const l=lastLog(x=>x.cid===id&&(S.staffList||[]).includes(x.staff)); return l? ` 最近対応：<b>${esc(l.staff)}</b>（${esc(l.date)}）` : ""; })()}</div></div>
       <div class="btns">${telBtn(c.tel)}<button class="btn" id="editC">${c.src==="own"?"情報を編集":"補足メモを編集"}</button></div>
     </div>
+    ${(()=>{ const n=entryList().filter(x=>x.w.cid===id).length; return n? `<div class="banner ef">🛬 入国フォローの声かけ時期の人が<b>${n}名</b>います。<div style="margin-top:8px"><button class="btn primary" type="button" data-go="#/entry/${encodeURIComponent(id)}">✅ まとめて完了にする</button></div></div>` : ""; })()}
     ${flagSection("company", c)}
     ${lineSection("company", c)}
     <section class="sec"><div class="sec-h"><h2>企業情報${c.src==="ref"?"（Linola表より・参照のみ）":""}</h2></div><div class="card">
@@ -1026,7 +1086,7 @@ function updateNewsBadge(){
 }
 function newsBar(){ const u=S.ready?unreadNews().length:0; return u? `<button type="button" class="newsbar">📰 新着ニュース ${u}件<span class="go">タップして確認 ›</span></button>` : ""; }
 // ---------- 画面の自動入れ替え（新しい画面が出たら、開き直さなくても新しくなる。入力中は入れ替えない） ----------
-const BUILD = "20261218e";
+const BUILD = "20261223a";
 async function checkBuild(){
   try{
     if(document.hidden) return;
@@ -1509,7 +1569,7 @@ function viewWorker(id){
       <div class="pills">${followPill(w.follow)}${entryPill(w)}${w.prevCid?`<span class="pill acc">転職（前：${esc((S.companies[w.prevCid]||{}).name||"")}）</span>`:""}${w.retired?`<span class="pill ret">退職${w.retireDate?" "+esc(w.retireDate):""}</span>`:w.pending?`<span class="pill warn">退職予定${w.retireDate?" "+esc(w.retireDate):""}</span>`:(isPre(w)?`<span class="pill pre">入国前</span>`:`<span class="pill ok">在職中</span>`)}${w.jp?`<span class="pill acc">${esc(w.jp)}</span>`:""}${applying(w)&&!w.retired?applyPill(w):""}${n!==null&&!w.retired?(n<0?`<span class="pill crit">在留期限切れ</span>`:n<=90?`<span class="pill warn">在留期限まで${n}日</span>`:w.expiryUpdated?`<span class="pill ok">期限更新済（こちら入力）</span>`:""):""}</div>
       <div class="btns">${telBtn(w.tel)}${mapBtn(w.address)}<button class="btn" id="editW">${w.src==="own"?"情報を編集":"補足メモ・状態"}</button><button class="btn" data-go="#/c/${encodeURIComponent(w.cid)}">企業ページへ</button></div>
     </div>
-    ${(()=>{ const f=entryFollow(w); return f&&!f.done? `<div class="banner ef">🛬 入国から${f.days}日。<b>${esc(f.label)}</b>の声かけ時期です。不安や困りごとを聞いて、対応履歴を追加すると通知が消えます。</div>` : ""; })()}
+    ${(()=>{ const f=entryFollow(w); return f&&!f.done? `<div class="banner ef">🛬 入国から${f.days}日。<b>${esc(f.label)}</b>の声かけ時期です。不安や困りごとを聞いて、終わったら完了にしてください（下の対応履歴に入れても消えます）。<div style="margin-top:8px"><button class="btn primary" type="button" data-go="#/entry/${encodeURIComponent(w.id)}">✅ フォローを完了にする</button></div></div>` : ""; })()}
     ${(()=>{ const m=tokurei(w); if(m===null) return ""; const t=tokureiEnd(w); return `<div class="banner ef">⚠ 在留期限（${esc(w.expiry)}）を過ぎて申請中です。結果が出るまでは、期限の日から2か月（<b>${t.getFullYear()}/${t.getMonth()+1}/${t.getDate()}</b>）までは今の資格のまま在留できます（特例期間・目安）。${m<0?"その日を過ぎています。至急、結果と新しい在留カードを確認してください。":`あと${m}日。それまでに結果が出たか確認してください。`}</div>`; })()}
     ${flagSection("worker", w)}
     ${lineSection("worker", w)}
