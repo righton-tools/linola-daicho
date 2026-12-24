@@ -395,7 +395,7 @@ async function resolveKey(){
 function applyData(d, fromCache){
   S.companies={}; S.workers={}; S.logs={};
   d.companies.forEach(c=>S.companies[c.id]=c); d.workers.forEach(w=>S.workers[w.id]=w); d.logs.forEach(l=>S.logs[l.id]=l);
-  S.followLog=d.followLog||[]; S.refreshedAt=d.refreshedAt; S.fromCache=!!fromCache; S.ready=true; if(!fromCache) S.lastFetch=Date.now(); S.staffList=d.staffList||[]; S.flags=d.flags||[]; S.contacts=d.contacts||[]; S.addrs=d.addrs||[]; S.pre={}; (d.pre||[]).forEach(p=>S.pre[p.id]=p); S.preCands=d.preCands||[]; S.preSteps=d.preSteps||S.preSteps||[]; S.news=d.news||{items:[],seen:{}}; S.links=d.links||[]; S.orphans=d.orphans||[]; S.aliases=d.aliases||[]; S.tt=d.tt||null; S.mikomi={}; (d.mikomi||[]).forEach(p=>S.mikomi[p.id]=p); setTimeout(updateNewsBadge,0);
+  S.followLog=d.followLog||[]; S.refreshedAt=d.refreshedAt; S.fromCache=!!fromCache; S.ready=true; if(!fromCache) S.lastFetch=Date.now(); S.staffList=d.staffList||[]; S.flags=d.flags||[]; S.contacts=d.contacts||[]; S.addrs=d.addrs||[]; S.wplaces={}; (d.wplaces||[]).forEach(p=>S.wplaces[p.wid]=p); S.pre={}; (d.pre||[]).forEach(p=>S.pre[p.id]=p); S.preCands=d.preCands||[]; S.preSteps=d.preSteps||S.preSteps||[]; S.news=d.news||{items:[],seen:{}}; S.links=d.links||[]; S.orphans=d.orphans||[]; S.aliases=d.aliases||[]; S.tt=d.tt||null; S.mikomi={}; (d.mikomi||[]).forEach(p=>S.mikomi[p.id]=p); setTimeout(updateNewsBadge,0);
   if(!staff && !S.pickerShown){ S.pickerShown=true; setTimeout(()=>openStaff(true),0); }
 }
 async function load(silent, fresh, auto){
@@ -955,9 +955,28 @@ function wireCt(c){ const box=$("#ctBox"); if(!box) return;
 const AD_KINDS=["法人","勤務地"]; const AD_LABEL={"法人":"法人住所","勤務地":"勤務地"};
 const adOf = cid => (S.addrs||[]).filter(a=>a.cid===cid).sort((a,b)=>AD_KINDS.indexOf(a.kind)-AD_KINDS.indexOf(b.kind) || String(a.name).localeCompare(String(b.name),"ja"));
 const adMain = cid => { const L=adOf(cid); return L.find(a=>a.kind==="法人") || L.find(a=>a.kind==="勤務地") || null; };   // 電話帳に入れる住所（法人住所、無ければ勤務地の1件目）
-function adSection(cid){ const L=adOf(cid);
+// ---------- 個人の勤務地。1人に1か所。会社の住所の1件と結ぶ（結んでいない人は、配属先と同じ名称の勤務地が1件だけの時に自動で出す） ----------
+const wpKey = s => String(s||"").normalize("NFKC").replace(/[\s・･•\-－ー〜~()（）「」]/g,"").toLowerCase();
+function wpOf(w){ const L=adOf(w.cid); const p=(S.wplaces||{})[w.id];
+  if(p){ const a=L.find(x=>x.id===p.aid); if(a) return {a, how:"set", cands:L}; }
+  const s=wpKey(w.store||(S.companies[w.cid]||{}).store); const m=s? L.filter(a=>a.kind==="勤務地" && wpKey(a.name)===s) : [];
+  return m.length===1 ? {a:m[0], how:"auto", cands:L} : {a:null, how:"", cands:L}; }
+const wpName = (a,c) => a.kind==="勤務地" ? a.name : (c&&c.name||"")+"（法人住所と同じ）";
+function wpSection(w,c){ const r=wpOf(w), a=r.a;
+  const body = a ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="flex:1;min-width:0">${esc(wpName(a,c))}</b></div><div style="margin-top:4px">${String(a.zip||"").trim()? "〒"+esc(a.zip)+" " : ""}${esc(a.addr)}</div>${r.how==="auto"? `<div style="font-size:12.5px;color:var(--muted);margin-top:4px">配属先の名前から自動で出しています${w.storeEst?"（進捗表のこの人の行は空欄のため、上の行の店です）":""}。ちがう時は「変える」で選び直せます。</div>` : ""}<div class="btns" style="margin-top:8px">${mapBtn(a.addr)}</div>`
+    : r.cands.length ? `<div>まだ決まっていません。</div><div style="font-size:12.5px;color:var(--muted);margin-top:4px">この会社の住所が${r.cands.length}件あります。「選ぶ」を押して、この人が働いている所を1つ選んでください。</div>`
+    : `<div>まだ決まっていません。</div><div style="font-size:12.5px;color:var(--muted);margin-top:4px">この会社の住所がまだ入っていません。会社のページで「＋ 住所を追加」をすると、ここで選べます。</div><div class="btns" style="margin-top:8px"><button class="btn ghost" type="button" data-go="#/c/${encodeURIComponent(w.cid)}">会社のページを開く</button></div>`;
+  return `<section class="sec"><div class="sec-h"><h2>勤務地</h2>${r.cands.length? `<button class="act" id="wpPick">${a?"変える":"選ぶ"}</button>` : ""}</div><div id="wpBox"></div><div class="card" style="padding:10px 12px">${body}</div></section>`; }
+function wireWp(w,c){ const btn=$("#wpPick"), box=$("#wpBox"); if(!btn||!box) return;
+  btn.addEventListener("click", ()=>{ const r=wpOf(w); const cur=r.a? r.a.id : "";
+    box.innerHTML=`<div class="card"><div style="font-weight:700;margin-bottom:6px">${esc(w.name)} さんの勤務地を1つ選んでください</div>${r.cands.slice().sort((x,y)=>(x.kind==="法人")-(y.kind==="法人")).map(a=>`<button class="btn ${a.id===cur?"primary":"ghost"}" type="button" data-wpset="${esc(a.id)}" style="display:block;width:100%;text-align:left;margin-bottom:6px;white-space:normal"><b>${esc(wpName(a,c))}</b><br><span style="font-size:12.5px">${esc(a.addr)}</span></button>`).join("")}<div style="font-size:12.5px;color:var(--muted);margin:4px 0 8px">ここに無い時は、会社のページで「＋ 住所を追加」をしてから選んでください。</div><div class="btns">${(S.wplaces||{})[w.id]? `<button class="btn ghost" type="button" data-wpset="">決まっていないに戻す</button>` : ""}<button class="btn ghost" type="button" id="wpCancel">やめる</button></div></div>`;
+    $("#wpCancel").addEventListener("click", ()=>{ box.innerHTML=""; });
+    box.querySelectorAll("[data-wpset]").forEach(b=>b.addEventListener("click", async ()=>{ const key=ttKeyOr(); if(!key) return; box.querySelectorAll("button").forEach(x=>x.disabled=true);
+      try{ await call("wplaceSet", key, {wid:w.id, aid:b.dataset.wpset, name:w.name}); await load(true); toast(b.dataset.wpset?"勤務地を保存しました":"戻しました"); render(); }catch(err){ toast("保存に失敗: "+(err.message||err)); box.querySelectorAll("button").forEach(x=>x.disabled=false); } }));
+    if(box.scrollIntoView) box.scrollIntoView({block:"center"}); }); }
+function adSection(cid){ const L=adOf(cid); const who={}; Object.values(S.workers||{}).forEach(w=>{ if(w.cid!==cid || w.retired) return; const r=wpOf(w); if(r.a) (who[r.a.id]=who[r.a.id]||[]).push(w.name); });
   return `<section class="sec"><div class="sec-h"><h2>住所（法人住所・勤務地）</h2><button class="act" id="adAdd">＋ 住所を追加</button></div><div id="adBox"></div>
-    ${L.length? L.map(a=>`<div class="card" style="padding:10px 12px;margin-bottom:8px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill main" style="flex:none">${esc(AD_LABEL[a.kind]||a.kind)}</span><b style="flex:1;min-width:0">${a.kind==="勤務地"? esc(a.name) : ""}</b><button class="btn ghost" data-adedit="${esc(a.id)}" style="padding:4px 10px;font-size:12.5px">直す</button></div><div style="margin-top:4px">${String(a.zip||"").trim()? "〒"+esc(a.zip)+" " : ""}${esc(a.addr)}</div>${String(a.memo||"").trim()? `<div style="font-size:12.5px;color:var(--muted);margin-top:4px">${esc(a.memo)}</div>` : ""}<div class="btns" style="margin-top:8px">${mapBtn(a.addr)}</div></div>`).join("")
+    ${L.length? L.map(a=>`<div class="card" style="padding:10px 12px;margin-bottom:8px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill main" style="flex:none">${esc(AD_LABEL[a.kind]||a.kind)}</span><b style="flex:1;min-width:0">${a.kind==="勤務地"? esc(a.name) : ""}</b><button class="btn ghost" data-adedit="${esc(a.id)}" style="padding:4px 10px;font-size:12.5px">直す</button></div><div style="margin-top:4px">${String(a.zip||"").trim()? "〒"+esc(a.zip)+" " : ""}${esc(a.addr)}</div>${String(a.memo||"").trim()? `<div style="font-size:12.5px;color:var(--muted);margin-top:4px">${esc(a.memo)}</div>` : ""}${who[a.id]? `<div style="font-size:12.5px;margin-top:4px">ここで働く人（${who[a.id].length}名）：${esc(who[a.id].join("、"))}</div>` : ""}<div class="btns" style="margin-top:8px">${mapBtn(a.addr)}</div></div>`).join("")
       : `<div class="empty" style="font-size:12.5px">まだ住所が入っていません</div>`}</section>`; }
 function wireAd(c){ const box=$("#adBox"); if(!box) return;
   const form=a=>{ const isNew=!a; a=a||{id:"",kind:"法人",name:"",zip:"",addr:"",memo:""};
@@ -1086,7 +1105,7 @@ function updateNewsBadge(){
 }
 function newsBar(){ const u=S.ready?unreadNews().length:0; return u? `<button type="button" class="newsbar">📰 新着ニュース ${u}件<span class="go">タップして確認 ›</span></button>` : ""; }
 // ---------- 画面の自動入れ替え（新しい画面が出たら、開き直さなくても新しくなる。入力中は入れ替えない） ----------
-const BUILD = "20261223a";
+const BUILD = "20261224a";
 async function checkBuild(){
   try{
     if(document.hidden) return;
@@ -1574,6 +1593,7 @@ function viewWorker(id){
     ${flagSection("worker", w)}
     ${lineSection("worker", w)}
     ${profSection(w)}
+    ${wpSection(w,c)}
     <section class="sec"><div class="sec-h"><h2>基本情報${w.src==="ref"?"（Linola表より・参照のみ）":""}</h2></div><div class="card">
       ${kv("受入企業",c.name)}${kv("配属先（受入店舗）",(w.store||c.store||"")+(w.store&&w.storeEst?"\n（進捗表のこの人の行は空欄です。同じ会社の上の行の店を出しています）":""))}${kv("国籍",w.nationality)}${kv("送出機関",w.agency)}${kv("分野",w.field)}${kv("生年月日",w.birth,true)}${kv("日本語",w.jp)}${kv("電話",w.tel,true)}${kv("住所",w.address)}
     </div></section>
@@ -1581,7 +1601,7 @@ function viewWorker(id){
       ${kv("在留カード",w.cardNo+(w.origCardNo?"\n（Linola表: "+w.origCardNo+"）":""),true)}${kv("有効期限",w.expiry+(w.expiryUpdated?"\n（Linola表: "+(w.origExpiry||"—")+"）":""),true)}${kv("入国日",w.entry,true)}${kv("申請日",w.applyDate,true)}${kv("申請番号",w.applyNo,true)}${kv("支援費",w.fee,true)}${kv("補足メモ",w.memo)}
     </div></section>
     ${logSection("worker", l=>l.wid===id, w)}`;
-  wire(); wireLogs({type:"worker", cid:w.cid, cname:c.name, wid:id, wname:w.name}, w); wireFlags("worker", w); wireLine("worker", w); wireProf(w);
+  wire(); wireLogs({type:"worker", cid:w.cid, cname:c.name, wid:id, wname:w.name}, w); wireFlags("worker", w); wireLine("worker", w); wireProf(w); wireWp(w,c);
   $("#editW").addEventListener("click", ()=> w.src==="own" ? viewWorkerForm(w, w.cid) : viewMemoForm(w,"worker"));
   const ph=$("#wphoto"); const PH_TTL=6*60*60*1000; S.photos=S.photos||{};
   if(w.src==="ref" && w.category){ const c0=S.photos[id];
