@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="支援台帳">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 :root{
   --bg:#F2F4F7; --surface:#FFFFFF; --surface2:#E9EDF2; --line:#D5DBE3;
@@ -328,6 +328,13 @@ form.f{display:flex;flex-direction:column;gap:10px;padding:12px 0}
 .sbar{position:fixed;top:0;left:0;right:0;height:calc(env(safe-area-inset-top) + 1px);background-color:var(--bg);z-index:6;pointer-events:none}
 /* ---- ホーム（催促の行・在留期限の数）と、左から出るメニュー ---- */
 .hqbar{border-radius:16px;padding:14px 16px}
+.htop{display:flex;align-items:flex-end;gap:12px;padding:10px 4px 18px}
+.htop-m{flex:1;min-width:0}
+.htop-b{display:flex;align-items:center;gap:9px;font-size:11.5px;font-weight:700;letter-spacing:.24em;color:var(--accent)}
+.htop-b::before{content:"";width:24px;height:2px;border-radius:2px;background:var(--accent);flex:none}
+.htop-t{margin:5px 0 0;font-size:34px;font-weight:900;letter-spacing:.1em;line-height:1.2;background:linear-gradient(95deg,var(--ink) 15%,var(--accent) 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:var(--ink)}
+.htop-d{flex:none;text-align:right;font-size:11.5px;color:var(--muted);line-height:1.35;padding-bottom:7px}
+.htop-d b{display:block;font-size:19px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:.02em}
 .hrows{background:var(--surface);border-radius:16px;box-shadow:var(--shadow);overflow:hidden;margin-bottom:12px}
 .hrows .hrow{display:flex;align-items:center;gap:10px;width:100%;border:0;border-top:1px solid var(--line);border-radius:0;margin:0;background:none;color:var(--ink);padding:13px 14px;font-size:14.5px;font-weight:700;text-align:left;cursor:pointer;font-family:inherit;--hc:#B4380F}
 .hrows .hrow:first-child{border-top:0}
@@ -606,12 +613,14 @@ function render(){
 // ホーム＝いま見るものだけ（Linola本部の帯・履歴がまだ・入国フォロー・在留期限の人数）。ほかの機能は左上のメニューから
 function wireTiles(){ document.querySelectorAll("[data-tile]").forEach(t=>t.addEventListener("click", ()=>{ const a=t.dataset.tile.split(":"); filt.mode=a[0]; filt.flags=[a[1]]; filt.prefs=[]; filt.q=""; if(route().view!=="list"){ go("#/list"); return; } render(); const el=$("#gbar")||$("#list"); if(el) el.scrollIntoView({behavior:"smooth",block:"start"}); })); }
 function viewHome(){
-  $("#title").innerHTML=`<span class="brand">Linola 特定技能</span>支援台帳`;
+  $("#title").innerHTML="";   // ホームは、下の大きな題名（.htop）が題名の役
+  const td=new Date();
   const active = Object.values(S.workers).filter(w=>!w.retired);
   const cnt = f => active.filter(w=>{ const n=exDays(w); return n!==null && f(n); }).length;
   const tk = active.map(tokurei).filter(m=>m!==null&&m<=30).length;
   const k = (flag,n,label,cls) => `<div class="tile ${n?cls:""}" data-tile="w:${flag}"><b>${n}</b><span>${label}</span></div>`;
   $("#main").innerHTML = `
+    <div class="htop"><div class="htop-m"><div class="htop-b">LINOLA 特定技能</div><h2 class="htop-t">支援台帳</h2></div><div class="htop-d"><b>${td.getMonth()+1}/${td.getDate()}</b>${"日月火水木金土"[td.getDay()]}曜日</div></div>
     ${ttStale()}
     <section class="hrows">${(ttBar()+entryBar()) || `<div class="hnone">✓ 履歴がまだの予定・入国フォローはありません</div>`}</section>
     <section class="hcard">
@@ -1221,7 +1230,7 @@ function updateNewsBadge(){
 }
 function newsBar(){ const u=S.ready?unreadNews().length:0; return u? `<button type="button" class="newsbar">📰 新着ニュース ${u}件<span class="go">タップして確認 ›</span></button>` : ""; }
 // ---------- 画面の自動入れ替え（新しい画面が出たら、開き直さなくても新しくなる。入力中は入れ替えない） ----------
-const BUILD = "20261225b";
+const BUILD = "20261225c";
 async function checkBuild(){
   try{
     if(document.hidden) return;
@@ -1253,7 +1262,7 @@ function rptSync(){ if(!S.ready) return; const v=route().view; if(v==="home"){ d
 const rptSlot = x => { const s=RPT_SLOTS.find(a=>a[0]===Number(x.slotNo)); return String(x.slot || (s? s[1] : "")); };
 const rptTime = x => String(x.made||"").slice(11,16);
 function repBar(){ const d=rptData(); if(!d) return ""; const x=d.reports[0]; return `<button type="button" class="repbar"><span class="rpt-bx">📋 定時報告　<span class="rpt-bt">${esc(rptSlot(x))} ${esc(rptTime(x))}</span>　— ${esc(x.headline||"")}</span><span class="go">見る ›</span></button>`; }
-function injectRepBar(){ const b=hqOk()? hqBar() : repBar(); if(b) $("#main").insertAdjacentHTML("afterbegin", b); }
+function injectRepBar(){ const b=hqOk()? hqBar() : repBar(); if(!b) return; const h=$("#main .htop"); if(h) h.insertAdjacentHTML("afterend", b); else $("#main").insertAdjacentHTML("afterbegin", b); }
 // ---------- Linola本部（報告を見られる人だけ。サーバーの getReport が ok:true を返した人の名前で覚える） ----------
 const HQ_LS = "linola.hq";
 const HQ_MAP = "https://claude.ai/artifact/GdJe5VdZnt5hiwKLNMxPeM";
