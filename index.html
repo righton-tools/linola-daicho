@@ -314,6 +314,21 @@ form.f{display:flex;flex-direction:column;gap:10px;padding:12px 0}
 .log .more.show{display:inline-block}
 .log .del{margin-left:auto;background:none;border:0;color:var(--muted);font-size:12px;cursor:pointer;padding:0}
 .empty{color:var(--muted);font-size:13.5px;padding:14px 0;text-align:center}
+.mapbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.mapbar .chip{display:inline-flex;align-items:center;gap:6px}
+.mapbar .dot{width:10px;height:10px;border-radius:50%;background:#0E6B84;flex:none}.mapbar .dot.hq{background:#5B6675;border-radius:2px}
+.mapbar .chip.on .dot{outline:2px solid rgba(255,255,255,.75)}
+.mapsum{font-size:12.5px;color:var(--ink2);margin:0 0 8px}
+.mapbox{position:relative;z-index:0;isolation:isolate;height:calc(100vh - 250px);min-height:340px;border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow);background:var(--surface2)}
+.mapbox .empty{padding:40px 14px}
+.mapbox .mp{border-radius:50%;background:#0E6B84;color:#fff;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font:600 12px/1 system-ui,sans-serif;box-sizing:border-box}
+.mapbox .mp.hq{background:#5B6675;border-radius:5px}
+.mpp{font-size:13px;line-height:1.5;color:#172033;min-width:190px;max-height:46vh;overflow:auto}
+.mpp-i{padding:6px 0;border-bottom:1px solid #E3E7EC}.mpp-i a{color:#0E6B84;font-weight:600;text-decoration:none;font-size:14px}
+.mpp-k{font-size:12px;color:#4B5665}.mpp-a{font-size:12px;color:#7C8794}
+.mpp-g{display:inline-block;margin-top:7px;color:#0E6B84;font-size:12.5px}
+.maprest{margin-top:14px}.maprest summary{cursor:pointer;font-size:13.5px;color:var(--ink2);padding:6px 0}
+.maprest .row2{display:block;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px;color:var(--ink);text-decoration:none}.maprest .row2 small{display:block;color:var(--muted);font-size:12px}
 .fab{position:fixed;right:16px;bottom:18px;z-index:6;background:var(--accent);color:var(--accent-ink);border:0;border-radius:999px;padding:12px 18px;font-size:14px;font-weight:700;box-shadow:var(--shadow);cursor:pointer}
 .toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:999px;font-size:13px;z-index:9;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
@@ -592,6 +607,7 @@ function render(){
   if(r.view==="list") return viewList();
   if(r.view==="fix") return viewFix();
   if(r.view==="vcf") return viewVcf();
+  if(r.view==="map") return viewMap();
   if(r.view==="entry") return viewEntry(r.id);
   if(r.view==="tt") return viewTT();
   if(r.view==="mk") return viewMikomiList();
@@ -677,7 +693,7 @@ function viewList(){
 }
 // ---------- メニュー（左上の三本線。ホームに置いていない機能は、ここから開く） ----------
 const reloadRef = async () => { toast("参照元を再読み込み中…"); try{ await call("refreshReference"); }catch(_){} load(true); };
-const MI = { home:"M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z", search:"M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20.5 20.5l-4.4-4.4", pencil:"M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4", check:"M10 6h10M10 12h10M10 18h10M4 6l1.2 1.2L7.5 5M4 12l1.2 1.2L7.5 11M4 18l1.2 1.2L7.5 17", plane:"M21 4 3 11l6.5 2.5M21 4l-5.5 16-6-6.5M21 4 9.5 13.5v5l3-3", sprout:"M12 21v-9M12 14c0-4-3-6.5-7.5-6.5C4.5 11.5 7.5 14 12 14zM12 11c0-3.5 2.5-6 7-6 0 3.8-2.5 6-7 6z", news:"M4 5h12v14H6a2 2 0 0 1-2-2zM16 9h4v8a2 2 0 0 1-2 2h-2M8 9h4M8 13h4M8 16h2", plus:"M12 5v14M5 12h14", link:"M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.700l1-1", book:"M6 3h12v18H6zM3.500 8H6M3.500 16H6M12 8.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM9 16.500c.6-2 5.400-2 6 0", bell:"M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4", hq:"M4 21V6l8-3v18M12 9l8 2v10M2.500 21h19M7 9h2M7 13h2M7 17h2M15 14h2M15 17.500h2", reload:"M20 12a8 8 0 1 1-2.300-5.700M20 4v5h-5" };
+const MI = { pin:"M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21zM12 8.2a2.3 2.3 0 1 0 0 4.6 2.3 2.3 0 0 0 0-4.6z", home:"M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z", search:"M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20.5 20.5l-4.4-4.4", pencil:"M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4", check:"M10 6h10M10 12h10M10 18h10M4 6l1.2 1.2L7.5 5M4 12l1.2 1.2L7.5 11M4 18l1.2 1.2L7.5 17", plane:"M21 4 3 11l6.5 2.5M21 4l-5.5 16-6-6.5M21 4 9.5 13.5v5l3-3", sprout:"M12 21v-9M12 14c0-4-3-6.5-7.5-6.5C4.5 11.5 7.5 14 12 14zM12 11c0-3.5 2.5-6 7-6 0 3.8-2.5 6-7 6z", news:"M4 5h12v14H6a2 2 0 0 1-2-2zM16 9h4v8a2 2 0 0 1-2 2h-2M8 9h4M8 13h4M8 16h2", plus:"M12 5v14M5 12h14", link:"M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.700l1-1", book:"M6 3h12v18H6zM3.500 8H6M3.500 16H6M12 8.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM9 16.500c.6-2 5.400-2 6 0", bell:"M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4", hq:"M4 21V6l8-3v18M12 9l8 2v10M2.500 21h19M7 9h2M7 13h2M7 17h2M15 14h2M15 17.500h2", reload:"M20 12a8 8 0 1 1-2.300-5.700M20 4v5h-5" };
 const mIcon = k => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${MI[k]}"/></svg>`;
 function menuOpen(){
   const v=route().view, R=S.ready;
@@ -693,6 +709,7 @@ function menuOpen(){
     ${it("home","home","ホーム","#/")}
     ${hqOk()? it("hq","hq","Linola本部","#/hq","定時報告・全体図") : ""}
     ${it("list","search","さがす・一覧","#/list", R? `受入企業 ${nC}社・在職 ${act.length}人` : "")}
+    ${it("map","pin","地図で見る","#/map","支援先の場所")}
     <div class="dw-g">対応</div>
     ${it("tt","pencil","履歴がまだの予定","#/tt","", nTT? nTT+"件" : "", true)}
     ${it("entry","check","入国フォロー","#/entry","", nEn? nEn+"名" : "", true)}
@@ -835,6 +852,41 @@ function viewEntry(id){
       enMsg=rest+(ok? "まだ一覧に出ている人だけ、もう一度押してください。" : "最新も取り直せませんでした。電波の良い所で、もう一度押してください（先に最新を確かめます）。");
       if(route().view!=="entry") toast("入国フォローの一部が保存できていません。一覧を確かめてください"); }
     finally{ enBusy=false; if(route().view==="entry") render(); else enFor=null; } });
+}
+// ---------- 地図（支援先の場所）。会社の住所（法人住所・勤務地）をピンで出す。位置はサーバーが住所の文字から調べて覚えたもの（a.lat・a.lng）。住所を直せば地図も変わる ----------
+// 地図の部品（leaflet.js・leaflet.css）は同じ場所に置いたものを、このページを開いた時だけ読む。地図の絵は国土地理院（登録・料金なし）。会社や人の情報は外へ送らない
+let mapObj=null, mapView=null, mapLib=null; const mapOpt={wp:true, hq:true, all:false};
+function mapLoad(){ if(window.L) return Promise.resolve(); if(mapLib) return mapLib;
+  mapLib=new Promise((ok,ng)=>{ const c=document.createElement("link"); c.rel="stylesheet"; c.href="leaflet.css"; document.head.appendChild(c);
+    const s=document.createElement("script"); s.src="leaflet.js"; s.onload=()=>ok(); s.onerror=()=>{ mapLib=null; s.remove(); ng(new Error("load")); }; document.head.appendChild(s); });
+  return mapLib; }
+const mapHas = a => typeof a.lat==="number" && typeof a.lng==="number" && isFinite(a.lat) && isFinite(a.lng);
+function mapData(){
+  const act=Object.values(S.workers).filter(isWork); const nC={}, nA={};
+  act.forEach(w=>{ nC[w.cid]=(nC[w.cid]||0)+1; const p=wpOf(w); if(p.a) nA[p.a.id]=(nA[p.a.id]||0)+1; });
+  const base=(S.addrs||[]).filter(a=>S.companies[a.cid] && (mapOpt.all || nC[a.cid]));
+  const L=base.filter(a=>a.kind==="勤務地"? mapOpt.wp : mapOpt.hq);
+  const G={}; L.filter(mapHas).forEach(a=>{ const k=a.lat.toFixed(5)+","+a.lng.toFixed(5); const g=G[k]||(G[k]={lat:a.lat, lng:a.lng, items:[], n:0, wp:false}); const n=nA[a.id]||0; g.items.push({a, c:S.companies[a.cid], n}); g.n+=n; if(a.kind==="勤務地") g.wp=true; });
+  const pts=Object.values(G); pts.forEach(g=>g.items.sort((x,y)=>y.n-x.n || x.c.name.localeCompare(y.c.name,"ja")));
+  const cs=Object.values(S.companies).filter(c=>mapOpt.all || nC[c.id]); const onMap=new Set(base.filter(mapHas).map(a=>a.cid));
+  return { pts, nWp:base.filter(a=>a.kind==="勤務地").length, nHq:base.filter(a=>a.kind!=="勤務地").length, nCo:cs.length, nCoOn:cs.filter(c=>onMap.has(c.id)).length,
+    noPos:base.filter(a=>!mapHas(a)), noAddr:cs.filter(c=>!onMap.has(c.id) && !base.some(a=>a.cid===c.id)).sort((a,b)=>a.name.localeCompare(b.name,"ja")), nC }; }
+function mapPop(g){ return `<div class="mpp">${g.items.map(x=>`<div class="mpp-i"><a href="#/c/${encodeURIComponent(x.a.cid)}">${esc(x.c.name)}</a><div class="mpp-k">${x.a.kind==="勤務地"? "勤務地："+esc(x.a.name) : "会社の住所（法人）"}${x.n? "・ここで働く人 "+x.n+"人" : ""}</div><div class="mpp-a">${esc(x.a.addr)}${x.a.gp==="町まで"? "（町までの位置）" : ""}</div></div>`).join("")}<a class="mpp-g" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(g.items[0].a.addr)}" target="_blank" rel="noopener">Googleマップでひらく</a></div>`; }
+function viewMap(){ $("#title").innerHTML=`<span class="brand">支援台帳</span>地図で見る`;
+  if(mapObj){ try{ const c=mapObj.getCenter(); mapView={c:[c.lat,c.lng], z:mapObj.getZoom()}; mapObj.remove(); }catch(e){} mapObj=null; }
+  const D=mapData(); const chip=(k,cls,label,n)=>`<button type="button" class="chip ${mapOpt[k]?"on":""}" data-mapopt="${k}">${cls?`<span class="dot ${cls}"></span>`:""}${label}${n!==""? " "+n : ""}</button>`;
+  $("#main").innerHTML=`<div class="mapbar">${chip("wp","wp","勤務地",D.nWp)}${chip("hq","hq","会社の住所",D.nHq)}${chip("all","","在職者のいない会社も","")}</div>
+    <p class="mapsum">${mapOpt.all? "台帳の会社" : "在職者のいる会社"} ${D.nCo}社のうち、地図に出ているのは ${D.nCoOn}社です。丸の中の数字は、そこで働く人数です。</p>
+    <div class="mapbox" id="mapBox"><div class="empty">地図を読み込み中…</div></div>
+    ${D.noPos.length? `<details class="maprest"><summary>地図の位置がまだ出ていない住所 ${D.noPos.length}件（1時間ほどで自動で出ます。出ない時は住所の書き方を見直します）</summary>${D.noPos.map(a=>`<a class="row2" href="#/c/${encodeURIComponent(a.cid)}">${esc(S.companies[a.cid].name)}<small>${a.kind==="勤務地"? esc(a.name)+"　" : ""}${esc(a.addr)}</small></a>`).join("")}</details>` : ""}
+    ${D.noAddr.length? `<details class="maprest"><summary>住所が入っていない会社 ${D.noAddr.length}社</summary>${D.noAddr.map(c=>`<a class="row2" href="#/c/${encodeURIComponent(c.id)}">${esc(c.name)}<small>会社のページで「＋ 住所を追加」から入れると、地図に出ます</small></a>`).join("")}</details>` : ""}`;
+  document.querySelectorAll("[data-mapopt]").forEach(b=>b.addEventListener("click", ()=>{ const k=b.dataset.mapopt; mapOpt[k]=!mapOpt[k]; if(!mapOpt.wp && !mapOpt.hq) mapOpt[k==="wp"?"hq":"wp"]=true; viewMap(); }));
+  mapLoad().then(()=>{ const box=$("#mapBox"); if(!box || route().view!=="map" || mapObj) return; box.innerHTML="";
+    const m=mapObj=L.map(box, {zoomControl:true, attributionControl:true}); m.attributionControl.setPrefix(false);
+    L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png", {minZoom:5, maxZoom:18, attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a>'}).addTo(m);
+    D.pts.forEach(g=>{ const s=g.n>=10? 30 : g.n? 24 : 14; L.marker([g.lat,g.lng], {icon:L.divIcon({className:"mp "+(g.wp?"wp":"hq"), html:g.n? String(g.n) : "", iconSize:[s,s]}), zIndexOffset:(g.wp?1000:0)+g.n*10, title:g.items[0].c.name+(g.items.length>1? " ほか" : "")}).addTo(m).bindPopup(mapPop(g), {maxWidth:280}); });
+    if(mapView) m.setView(mapView.c, mapView.z); else if(D.pts.length) m.fitBounds(D.pts.map(g=>[g.lat,g.lng]), {padding:[24,24], maxZoom:13}); else m.setView([33.2,131.0], 7);
+  }).catch(()=>{ const box=$("#mapBox"); if(box) box.innerHTML=`<div class="empty">地図の部品を読み込めませんでした。電波のよい所で、もう一度ひらいてください。</div>`; });
 }
 function viewVcf(){ $("#title").innerHTML=`<span class="brand">台帳の手入れ</span>電話帳に入れる`;
   const P=vcfPick(); const sel=()=>P.todo.filter(x=>!vcfOff[x.k]), off=()=>P.todo.filter(x=>vcfOff[x.k]); let last=[], lastN="";
@@ -1230,7 +1282,7 @@ function updateNewsBadge(){
 }
 function newsBar(){ const u=S.ready?unreadNews().length:0; return u? `<button type="button" class="newsbar">📰 新着ニュース ${u}件<span class="go">タップして確認 ›</span></button>` : ""; }
 // ---------- 画面の自動入れ替え（新しい画面が出たら、開き直さなくても新しくなる。入力中は入れ替えない） ----------
-const BUILD = "20261225c";
+const BUILD = "20261225d";
 async function checkBuild(){
   try{
     if(document.hidden) return;
