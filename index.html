@@ -54,7 +54,9 @@ body{overflow-x:clip;max-width:100%;overscroll-behavior-x:none}
 #main{overflow-wrap:anywhere}
 .top{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:10px}
 .top .back{border:0;background:var(--surface2);width:36px;height:36px;border-radius:10px;display:grid;place-items:center;cursor:pointer;flex:none}
-.top .back:disabled{visibility:hidden}
+.top .back:disabled{display:none}
+.top .menu{position:relative}
+.top .menu svg{display:block}
 .top h1{font-size:16px;font-weight:700;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .top .brand{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:block;font-weight:500}
 .staff{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -167,7 +169,6 @@ body{overflow-x:clip;max-width:100%;overscroll-behavior-x:none}
 .nitem a{color:var(--text);text-decoration:none;font-size:14px;line-height:1.45;display:block}
 .nitem a:active{opacity:.7}
 .nm2{font-size:11.5px;color:var(--muted);display:flex;gap:6px;align-items:center;margin-bottom:3px}
-.tabs button{position:relative}
 #newsBdg{position:absolute;top:-6px;right:-4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--crit);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}
 .search{display:flex;gap:8px;margin-bottom:10px}
 .search input{flex:1;min-width:0;width:100%;border:2px solid var(--accent);background:var(--accent-soft) url(data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27%233A93AB%27%20stroke-width=%272.4%27%20stroke-linecap=%27round%27%3E%3Ccircle%20cx=%2710.5%27%20cy=%2710.5%27%20r=%276.5%27/%3E%3Cpath%20d=%27M15.5%2015.5L21%2021%27/%3E%3C/svg%3E) no-repeat 13px center/19px;border-radius:999px;padding:11px 16px 11px 42px;font-size:16px;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.10);-webkit-appearance:none;appearance:none}
@@ -324,11 +325,58 @@ form.f{display:flex;flex-direction:column;gap:10px;padding:12px 0}
 .ov .note{margin:4px 0 0;font-size:12.5px;color:var(--muted)}
 .kindtag{font-family:var(--mono);font-size:11px;background:var(--surface2);border-radius:5px;padding:1px 6px}
 .wgroup{margin-top:10px;font-size:12px;color:var(--muted);letter-spacing:.06em}
-.tabs{display:flex;gap:6px;padding:8px 14px;margin-bottom:-8px;position:sticky;top:env(safe-area-inset-top);z-index:5;background:var(--bg)}
-header.top{position:relative}
 .sbar{position:fixed;top:0;left:0;right:0;height:calc(env(safe-area-inset-top) + 1px);background-color:var(--bg);z-index:6;pointer-events:none}
-.tabs button{flex:1;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px;font-size:13.5px;font-weight:600;cursor:pointer;color:var(--ink2)}
-.tabs button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+/* ---- ホーム（催促の行・在留期限の数）と、左から出るメニュー ---- */
+.hqbar{border-radius:16px;padding:14px 16px}
+.hrows{background:var(--surface);border-radius:16px;box-shadow:var(--shadow);overflow:hidden;margin-bottom:12px}
+.hrows .hrow{display:flex;align-items:center;gap:10px;width:100%;border:0;border-top:1px solid var(--line);border-radius:0;margin:0;background:none;color:var(--ink);padding:13px 14px;font-size:14.5px;font-weight:700;text-align:left;cursor:pointer;font-family:inherit;--hc:#B4380F}
+.hrows .hrow:first-child{border-top:0}
+.hrows .hrow:active{background:var(--surface2)}
+.hrows .hrow.q{--hc:#9A6700}
+.hrows .hrow.ef{--hc:#5b3391}
+.hrow .ic{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;font-size:17px;background:color-mix(in srgb,var(--hc) 13%,transparent)}
+.hrow .tx{flex:1;min-width:0}
+.hrow .tx small{display:block;font-size:11.5px;font-weight:500;color:var(--muted)}
+.hrow .n{flex:none;font-size:22px;line-height:1;font-variant-numeric:tabular-nums;color:var(--hc)}
+.hrow .n small{font-size:11.5px;margin-left:2px}
+.hrows .hrow .go{flex:none;margin-left:0;font-size:11.5px;font-weight:500;color:var(--muted);opacity:1}
+.hnone{padding:16px 14px;font-size:13.5px;color:var(--ok);font-weight:600}
+.hcard{background:var(--surface);border-radius:16px;box-shadow:var(--shadow);padding:14px 12px 12px;margin-bottom:12px}
+.hcard-h{display:flex;align-items:baseline;gap:8px;margin:0 4px 10px}
+.hcard-h h2{font-size:13.5px;font-weight:700;margin:0;letter-spacing:.04em}
+.hcard-h span{margin-left:auto;font-size:11.5px;color:var(--muted)}
+.kpi{display:grid;grid-template-columns:repeat(5,1fr)}
+.kpi .tile{background:none;box-shadow:none;border-radius:0;padding:4px 0 6px;text-align:center;min-width:0}
+.kpi .tile+.tile{border-left:1px solid var(--line)}
+.kpi .tile b{font-size:25px;color:var(--muted)}
+.kpi .tile.warn b{color:var(--warn)}.kpi .tile.crit b{color:var(--crit)}.kpi .tile.acc b{color:var(--accent)}
+.kpi .tile span{font-size:10.5px;white-space:nowrap;color:var(--ink2)}
+.hwarn{display:flex;align-items:center;gap:8px;width:100%;border:0;border-radius:12px;background:var(--crit-soft);color:var(--crit);padding:11px 12px;margin-top:12px;font-size:13px;font-weight:700;text-align:left;cursor:pointer;font-family:inherit;line-height:1.4}
+.hwarn .tx{flex:1;min-width:0}.hwarn b{flex:none;font-size:17px;font-variant-numeric:tabular-nums}.hwarn .go{flex:none;font-size:11.5px;font-weight:500}
+.hnote{margin:10px 4px 0;font-size:11.5px;color:var(--muted);line-height:1.6}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .hrows .hrow{--hc:#F08A5D}:root:not([data-theme="light"]) .hrows .hrow.q{--hc:#E0B252}:root:not([data-theme="light"]) .hrows .hrow.ef{--hc:#B9A0EA}}
+:root[data-theme="dark"] .hrows .hrow{--hc:#F08A5D}:root[data-theme="dark"] .hrows .hrow.q{--hc:#E0B252}:root[data-theme="dark"] .hrows .hrow.ef{--hc:#B9A0EA}
+.dw[hidden]{display:none}
+.dw{position:fixed;inset:0;z-index:25}
+.dw-bg{position:absolute;inset:0;background:rgba(10,14,20,.5);animation:dwf .18s ease}
+.dw-p{position:absolute;top:0;bottom:0;left:0;width:min(86vw,330px);background:var(--surface);box-shadow:8px 0 30px rgba(10,14,20,.2);border-radius:0 18px 18px 0;display:flex;flex-direction:column;padding:calc(14px + env(safe-area-inset-top)) 10px calc(14px + env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;animation:dwin .22s cubic-bezier(.2,.8,.2,1)}
+@keyframes dwin{from{transform:translateX(-102%)}}
+@keyframes dwf{from{opacity:0}}
+.dw-h{display:flex;align-items:center;gap:8px;padding:2px 6px 10px 10px}
+.dw-h div{flex:1;min-width:0;font-size:16px;font-weight:700}
+.dw-h small{display:block;font-size:11px;letter-spacing:.08em;color:var(--muted);font-weight:500}
+.dw-x{border:0;background:var(--surface2);width:36px;height:36px;border-radius:10px;font-size:20px;line-height:1;cursor:pointer;flex:none}
+.dw-g{font-size:11px;color:var(--muted);letter-spacing:.1em;padding:14px 12px 4px;font-weight:600}
+.dw-i{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;border-radius:12px;padding:11px 12px;font-size:14.5px;font-weight:600;color:var(--ink);text-align:left;cursor:pointer;font-family:inherit;flex:none}
+.dw-i svg{flex:none;color:var(--ink2)}
+.dw-i.on{background:var(--accent-soft);color:var(--accent)}
+.dw-i.on svg{color:var(--accent)}
+.dw-i:active{background:var(--surface2)}
+.dw-l{flex:1;min-width:0}
+.dw-l small{display:block;font-size:11.5px;font-weight:500;color:var(--muted)}
+.dw-i b{flex:none;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;background:var(--surface2);color:var(--ink2);border-radius:999px;padding:2px 9px}
+.dw-i b.hot{background:var(--crit);color:#fff}
+.dw-f{margin-top:auto;padding:16px 12px 0;font-size:11px;color:var(--muted)}
 .pstep{padding:10px 0;border-bottom:1px solid var(--line)}
 .pstep:last-of-type{border-bottom:0}
 .pstep .ph{display:flex;align-items:center;gap:10px}
@@ -353,16 +401,17 @@ header.top{position:relative}
 <div class="sbar" aria-hidden="true"></div>
 <div class="app">
   <header class="top">
+    <button class="back menu" id="menuBtn" aria-label="メニュー" type="button"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span id="newsBdg" hidden></span></button>
     <button class="back" id="back" aria-label="戻る">‹</button>
     <h1 id="title"><span class="brand">Linola 特定技能</span>支援台帳</h1>
     <button class="staff" id="refreshBtn" title="最新に更新" aria-label="最新に更新" type="button">↻</button>
 <button class="staff" id="staffBtn" title="入力者名を設定"><span class="dot" id="dot"></span><span id="staffName">担当者未設定</span></button>
   </header>
-  <nav class="tabs"><button data-tab="home" class="on" type="button">支援台帳</button><button data-tab="pre" type="button">入国前（内定後）</button><button data-tab="news" type="button">ニュース<span id="newsBdg" hidden></span></button></nav>
 <main class="main" id="main"></main>
 </div>
 <div class="toast" id="toast"></div>
 <div class="ov" id="staffOv" hidden></div>
+<div class="dw" id="dw" hidden></div>
 
 <script>
 (() => {
@@ -453,7 +502,7 @@ const followOf = c => { const list=[c.follow, ...workersOf(c.id).map(w=>w.follow
 const entryFollow = w => { if(!w||w.retired) return null; const d=parseDate(w.entry); if(!d) return null; const n=Math.floor((new Date().setHours(0,0,0,0)-d)/864e5); if(n<7||n>=60) return null; const ms = n>=30 ? {key:"m1",label:"入国1ヵ月",at:30} : {key:"w1",label:"入国1週間",at:7}; const since=new Date(d); since.setDate(since.getDate()+ms.at-3); const done=Object.values(S.logs).some(l=>l.wid===w.id && (parseDate(l.date)||0)>=since); return Object.assign({days:n, done, since}, ms); };
 const entryList = () => S.ready ? Object.values(S.workers).map(w=>({w, f:entryFollow(w)})).filter(x=>x.f&&!x.f.done) : [];
 const entryPill = w => { const f=entryFollow(w); return f&&!f.done? `<span class="pill ef">${f.label}</span>` : ""; };
-const entryBar = () => { const l=entryList(); if(!l.length) return ""; const a=l.filter(x=>x.f.key==="w1").length, b=l.length-a; return `<button type="button" class="newsbar ef efbar">🛬 入国フォロー ${l.length}名（1週間 ${a}・1ヵ月 ${b}）<span class="go">タップしてまとめて完了 ›</span></button>`; };
+const entryBar = () => { const l=entryList(); if(!l.length) return ""; const a=l.filter(x=>x.f.key==="w1").length, b=l.length-a; return `<button type="button" class="hrow ef efbar"><span class="ic">🛬</span><span class="tx">入国フォロー<small>1週間 ${a}・1ヵ月 ${b}</small></span><b class="n">${l.length}<small>名</small></b><span class="go">まとめて完了 ›</span></button>`; };
 document.addEventListener("click", e=>{ if(e.target.closest && e.target.closest(".efbar")) go("#/entry"); });
 // メイン担当（企業ごとに1名・窓口の目安）と、LINEトークのひも付け
 const mainPill = c => c&&c.main ? `<span class="pill main">メイン：${esc(String(c.main).split(/[\s　]/)[0])}</span>` : "";
@@ -480,7 +529,7 @@ const followPill = f => { if(!f||!f.open) return ""; const d=("days" in f)? f.da
 function route(){ const h=location.hash.replace(/^#\/?/,""); const p=h.split("/"); return {view:p[0]||"home", id:decodeURIComponent(p[1]||"")}; }
 const go = h => { location.hash=h; };
 window.addEventListener("hashchange", ()=>{ window.scrollTo(0,0); render(); });
-$("#back").addEventListener("click", ()=>{ const r=route(); if(r.view==="w"){ const w=S.workers[r.id]; go(w? `#/c/${encodeURIComponent(w.cid)}` : "#/"); } else if(r.view==="newworker"){ go(`#/c/${encodeURIComponent(r.id)}`); } else if(r.view==="prec"||r.view==="newpre"){ go("#/pre"); } else if(r.view==="m"||r.view==="newmk"){ go("#/mk"); } else if(r.view==="report" && hqOk()){ go("#/hq"); } else if(r.view==="entry" && r.id){ go(S.workers[r.id]? `#/w/${encodeURIComponent(r.id)}` : `#/c/${encodeURIComponent(r.id)}`); } else go("#/"); });
+$("#back").addEventListener("click", ()=>{ const r=route(); if(r.view==="w"){ const w=S.workers[r.id]; go(w? `#/c/${encodeURIComponent(w.cid)}` : "#/"); } else if(r.view==="newworker"){ go(`#/c/${encodeURIComponent(r.id)}`); } else if(r.view==="prec"||r.view==="newpre"){ go("#/pre"); } else if(r.view==="m"||r.view==="newmk"){ go("#/mk"); } else if(r.view==="report" && hqOk()){ go("#/hq"); } else if(r.view==="entry" && r.id){ go(S.workers[r.id]? `#/w/${encodeURIComponent(r.id)}` : `#/c/${encodeURIComponent(r.id)}`); } else if(r.view==="c"||r.view==="newcompany"){ go("#/list"); } else go("#/"); });
 $("#staffBtn").addEventListener("click", ()=>openStaff(false));
 // ---------- 更新（手動ボタン・引っぱって更新・復帰時/定期の自動更新） ----------
 // 入力・選択の途中か（途中なら自動の更新をしない＝描き直しで入力や選んだ会社が消えるのを防ぐ）：開いている入力欄がある／会社などを選びかけ／フォームの中身が最初と違う
@@ -492,7 +541,7 @@ $("#refreshBtn").addEventListener("click", ()=>refresh(true));
 document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible" && Date.now()-(S.lastFetch||0)>60000) refresh(false); });
 setInterval(()=>{ if(S.pendingRender && !busyInput()){ S.pendingRender=false; render(); } if(document.visibilityState==="visible" && (S.needFetch || Date.now()-(S.lastFetch||0)>60000)) refresh(false); }, 20000);
 let ptrY=null; const ptr=document.createElement("div"); ptr.className="ptr"; ptr.textContent="↓ 引っぱって更新"; document.body.appendChild(ptr);
-document.addEventListener("touchstart", e=>{ ptrY = (window.scrollY<=0 && !busyInput()) ? e.touches[0].clientY : null; ptr.dataset.go=""; }, {passive:true});
+document.addEventListener("touchstart", e=>{ ptrY = (window.scrollY<=0 && !busyInput() && $("#dw").hidden) ? e.touches[0].clientY : null; ptr.dataset.go=""; }, {passive:true});
 document.addEventListener("touchmove", e=>{ if(ptrY===null) return; const d=e.touches[0].clientY-ptrY; if(d>20){ ptr.style.opacity=String(Math.min(1,(d-20)/60)); const go=d>90; ptr.textContent = go ? "↑ 離して更新" : "↓ 引っぱって更新"; ptr.dataset.go = go ? "1" : ""; } }, {passive:true});
 document.addEventListener("touchend", ()=>{ if(ptrY!==null && ptr.dataset.go==="1") refresh(true); ptrY=null; ptr.style.opacity="0"; ptr.dataset.go=""; }, {passive:true});
 function openStaff(first){
@@ -531,8 +580,9 @@ function render(){
   S.pendingRender=false;
   $("#staffName").textContent = staff || "担当者未設定";
   const r = route();
-  $("#back").disabled = r.view==="home"||r.view==="pre"||r.view==="news"; syncTabs(r.view);
+  $("#back").disabled = r.view==="home";
   if(!S.ready){ $("#main").innerHTML=`<div class="empty">読み込み中…</div>`; $("#title").innerHTML=`<span class="brand">Linola 特定技能</span>支援台帳`; return; }
+  if(r.view==="list") return viewList();
   if(r.view==="fix") return viewFix();
   if(r.view==="vcf") return viewVcf();
   if(r.view==="entry") return viewEntry(r.id);
@@ -550,11 +600,36 @@ function render(){
   if(r.view==="w") return viewWorker(r.id);
   if(r.view==="newcompany") return viewCompanyForm(null);
   if(r.view==="newworker") return viewWorkerForm(null, r.id);
-  viewHome(); injectNewsBar(); injectRepBar();
+  viewHome(); injectRepBar();
 }
 
+// ホーム＝いま見るものだけ（Linola本部の帯・履歴がまだ・入国フォロー・在留期限の人数）。ほかの機能は左上のメニューから
+function wireTiles(){ document.querySelectorAll("[data-tile]").forEach(t=>t.addEventListener("click", ()=>{ const a=t.dataset.tile.split(":"); filt.mode=a[0]; filt.flags=[a[1]]; filt.prefs=[]; filt.q=""; if(route().view!=="list"){ go("#/list"); return; } render(); const el=$("#gbar")||$("#list"); if(el) el.scrollIntoView({behavior:"smooth",block:"start"}); })); }
 function viewHome(){
   $("#title").innerHTML=`<span class="brand">Linola 特定技能</span>支援台帳`;
+  const active = Object.values(S.workers).filter(w=>!w.retired);
+  const cnt = f => active.filter(w=>{ const n=exDays(w); return n!==null && f(n); }).length;
+  const tk = active.map(tokurei).filter(m=>m!==null&&m<=30).length;
+  const k = (flag,n,label,cls) => `<div class="tile ${n?cls:""}" data-tile="w:${flag}"><b>${n}</b><span>${label}</span></div>`;
+  $("#main").innerHTML = `
+    ${ttStale()}
+    <section class="hrows">${(ttBar()+entryBar()) || `<div class="hnone">✓ 履歴がまだの予定・入国フォローはありません</div>`}</section>
+    <section class="hcard">
+      <div class="hcard-h"><h2>在留期限</h2><span>数字を押すと一覧が出ます</span></div>
+      <div class="kpi">
+        ${k("warn120", cnt(n=>n>=0&&n<=120), "120日以内", "warn")}
+        ${k("warn", cnt(n=>n>=0&&n<=90), "90日以内", "warn")}
+        ${k("warn30", cnt(n=>n>=0&&n<=30), "30日以内", "warn")}
+        ${k("apply", active.filter(applying).length, "申請中", "acc")}
+        ${k("expired", cnt(n=>n<0), "期限切れ", "crit")}
+      </div>
+      ${tk? `<button type="button" class="hwarn" data-tile="w:apply"><span class="tx">⚠ 申請中のまま期限切れ・特例期間の残り30日以内</span><b>${tk}名</b><span class="go">一覧 ›</span></button>` : ""}
+      <p class="hnote">「120日以内」は「90日以内」「30日以内」の人も含みます。申請中の人は、期限切れ・◯日以内の数に入れていません。</p>
+    </section>`;
+  wireTiles();
+}
+function viewList(){
+  $("#title").innerHTML=`<span class="brand">支援台帳</span>さがす・一覧`;
   const all = Object.values(S.companies).sort((a,b)=>a.name.localeCompare(b.name,"ja"));
   const prefs=[...new Set(all.map(c=>c.pref).filter(Boolean))].sort();
   const active = Object.values(S.workers).filter(w=>!w.retired);
@@ -565,22 +640,12 @@ function viewHome(){
   const soon = warn.filter(w=>exDays(w)<=30), warn90 = warn.filter(w=>exDays(w)>30), applyN = active.filter(applying);
   const fAll=all.map(followOf).filter(Boolean); const nFollow=fAll.length, nDue=fAll.filter(f=>f.days!==null&&f.days<=7).length;
   $("#main").innerHTML = `
-    ${ttStale()}${ttBar()}${pushBar()}${fixBar()}${entryBar()}
     <div class="summary s3">
       <div class="tile" data-tile="c:active"><b>${all.filter(c=>cWork.has(c.id)).length}</b><span>受入企業数</span></div>
       <div class="tile" data-tile="w:work"><b>${entered.length}</b><span>在職者</span></div>
       <div class="tile" data-tile="w:pre"><b>${waiting.length}</b><span>入国前</span></div>
     </div>
     <div class="cnt">在職者＝すでに国内で働いている人。入国前・退職（支援対象外）は入れていません。${cPreOnly?`入国前の人だけの企業 ${cPreOnly}社は、受入企業数に入れていません。`:""}</div>
-    <div class="summary last">
-      <div class="tile ${warn.length?"warn":""}" data-tile="w:warn"><b>${warn.length}</b><span>90日以内</span></div>
-      <div class="tile ${soon.length?"warn":""}" data-tile="w:warn30"><b>${soon.length}</b><span>30日以内</span></div>
-      <div class="tile ${applyN.length?"acc":""}" data-tile="w:apply"><b>${applyN.length}</b><span>申請中</span></div>
-      <div class="tile ${expired.length?"crit":""}" data-tile="w:expired"><b>${expired.length}</b><span>期限切れ</span></div>
-    </div>
-    <div class="cnt">数字を押すと、その人・会社の一覧が出ます。「90日以内」は「30日以内」の人も含みます。</div>
-    ${(()=>{ const tk=active.map(tokurei).filter(m=>m!==null&&m<=30); return tk.length? `<button type="button" class="newsbar" data-tile="w:apply">⚠ 申請中のまま期限切れ・特例期間の残り30日以内 ${tk.length}名<span class="go">タップして一覧 ›</span></button>` : ""; })()}
-    ${mkGo()}
     <div class="search"><input id="q" type="search" placeholder="${filt.mode==="w"?"名前・通称・企業名・店舗で検索（空白で区切ると両方）":"企業名・店舗・外国人名で検索（空白で区切ると両方）"}" value="${esc(filt.q)}" autocomplete="off"></div>
     ${(()=>{ const FL=[["entry","入国フォロー"+(entryList().length?` ${entryList().length}`:"")],["follow","対応中"+(nFollow?` ${nFollow}`:"")],["due","対応期限7日以内"+(nDue?` ${nDue}`:"")],["active","在職者あり"],["work","在職"],["pre",filt.mode==="w"?"入国前":"入国前あり"],["expired","期限切れ"],["warn","90日以内"],["warn30","30日以内"],["warn120","120日以内"],["apply","申請中"],["pending","退職予定"],["retired",filt.mode==="w"?"退職":"退職者あり"],["mine","メインが自分"],["nomain","メイン未設定"]].filter(([k])=>HOME_FLAGS[filt.mode==="w"?"w":"c"].includes(k)).sort((a,b)=>{ const o=HOME_FLAGS[filt.mode==="w"?"w":"c"]; return o.indexOf(a[0])-o.indexOf(b[0]); });
       const chip=([k,l])=>`<button class="chip ${filt.flags.includes(k)?"on":""}" data-flag="${k}">${l}</button>`; const pick=ks=>FL.filter(x=>ks.includes(x[0])).map(chip).join("");
@@ -588,19 +653,61 @@ function viewHome(){
       return `<div class="gbar" id="gbar"><button class="chip ${!filt.flags.length&&!filt.prefs.length?"on":""}" data-clear="1">すべて</button>${GR.map(g=>`<button type="button" class="grp" data-grp="${g[0]}">${g[1]}<b></b><i>▾</i></button>`).join("")}</div>${GR.map(g=>`<div class="gpanel" data-gp="${g[0]}" hidden>${g[2]}<div class="gh">複数選べます（${g[3]}）</div></div>`).join("")}<div class="gsel" id="gsel"></div>`; })()}
     <div class="rbar"><div class="cnt" id="cnt"></div><div class="hmode"><button type="button" data-mode="c" class="${filt.mode!=="w"?"on":""}">企業別</button><button type="button" data-mode="w" class="${filt.mode==="w"?"on":""}">個人別</button></div></div>
     <div class="list" id="list"></div>
-    <div class="empty" style="font-size:12px">参照元の更新: ${esc(S.refreshedAt)}${S.fromCache?"（端末保存のデータ・更新中）":""} · <a href="#" id="reload">最新を読み込む</a> · <a href="#/fix">名寄せ・ズレ確認</a> · <a href="#/vcf">電話帳に入れる</a></div>
+    <div class="empty" style="font-size:12px">参照元の更新: ${esc(S.refreshedAt)}${S.fromCache?"（端末保存のデータ・更新中）":""} · <a href="#" id="reload">最新を読み込む</a></div>
     <button class="fab" data-go="#/newcompany">＋ 企業を追加</button>`;
   homeList();
-  document.querySelectorAll("[data-tile]").forEach(t=>t.addEventListener("click", ()=>{ const a=t.dataset.tile.split(":"); filt.mode=a[0]; filt.flags=[a[1]]; filt.prefs=[]; filt.q=""; render(); const el=$("#gbar")||$("#list"); if(el) el.scrollIntoView({behavior:"smooth",block:"start"}); }));
+  wireTiles();
   const qi=$("#q"); let composing=false;
   qi.addEventListener("compositionstart", ()=>{ composing=true; });
   qi.addEventListener("compositionend", e=>{ composing=false; filt.q=e.target.value; homeList(); });
   qi.addEventListener("input", e=>{ if(composing) return; filt.q=e.target.value; homeList(); });
   document.querySelectorAll(".hmode [data-mode]").forEach(b=>b.addEventListener("click", ()=>{ const m=b.dataset.mode; if(m===filt.mode) return; filt.mode=m; filt.flags=filt.flags.filter(k=>HOME_FLAGS[m].includes(k) || k.indexOf("apo:")===0 || k.indexOf("eig:")===0); try{ localStorage.setItem("linola.homemode", m); }catch(e){}
     const y=window.scrollY; render(); window.scrollTo(0,y); const ch=document.querySelector(".chips"), on=document.querySelector(".chips .chip.on:not([data-clear])"); if(ch&&on) ch.scrollLeft=Math.max(0, on.offsetLeft-ch.offsetLeft-40); }));
-  $("#reload").addEventListener("click", async e=>{ e.preventDefault(); toast("参照元を再読み込み中…"); try{ await call("refreshReference"); }catch(_){} load(true); });
+  $("#reload").addEventListener("click", e=>{ e.preventDefault(); reloadRef(); });
   wire();
 }
+// ---------- メニュー（左上の三本線。ホームに置いていない機能は、ここから開く） ----------
+const reloadRef = async () => { toast("参照元を再読み込み中…"); try{ await call("refreshReference"); }catch(_){} load(true); };
+const MI = { home:"M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z", search:"M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20.5 20.5l-4.4-4.4", pencil:"M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4", check:"M10 6h10M10 12h10M10 18h10M4 6l1.2 1.2L7.5 5M4 12l1.2 1.2L7.5 11M4 18l1.2 1.2L7.5 17", plane:"M21 4 3 11l6.5 2.5M21 4l-5.5 16-6-6.5M21 4 9.5 13.5v5l3-3", sprout:"M12 21v-9M12 14c0-4-3-6.5-7.5-6.5C4.5 11.5 7.5 14 12 14zM12 11c0-3.5 2.5-6 7-6 0 3.8-2.5 6-7 6z", news:"M4 5h12v14H6a2 2 0 0 1-2-2zM16 9h4v8a2 2 0 0 1-2 2h-2M8 9h4M8 13h4M8 16h2", plus:"M12 5v14M5 12h14", link:"M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.700l1-1", book:"M6 3h12v18H6zM3.500 8H6M3.500 16H6M12 8.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM9 16.500c.6-2 5.400-2 6 0", bell:"M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4", hq:"M4 21V6l8-3v18M12 9l8 2v10M2.500 21h19M7 9h2M7 13h2M7 17h2M15 14h2M15 17.500h2", reload:"M20 12a8 8 0 1 1-2.300-5.700M20 4v5h-5" };
+const mIcon = k => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${MI[k]}"/></svg>`;
+function menuOpen(){
+  const v=route().view, R=S.ready;
+  const cur = (v==="c"||v==="w"||v==="newworker")?"list":(v==="prec"||v==="newpre")?"pre":(v==="m"||v==="newmk")?"mk":v==="report"?(hqOk()?"hq":""):v;
+  const act = R? Object.values(S.workers).filter(w=>!w.retired && isWork(w)) : [];
+  const cs = new Set(act.map(w=>w.cid)); const nC = R? Object.values(S.companies).filter(c=>cs.has(c.id)).length : 0;
+  const nTT = ttDue().length, nEn = entryList().length, nNews = R? unreadNews().length : 0, nPre = R? Object.values(S.pre||{}).map(preInfo).filter(x=>x.open).length : 0;
+  const nFix = R? (S.orphans||[]).length + (((S.tt||{}).unknown)||[]).length : 0;
+  let ask=false; try{ ask = !!staff && pushCan() && Notification.permission==="default" && !lsGet("linola.push"); }catch(e){}
+  const it = (key,ic,label,hash,sub,bdg,hot) => `<button type="button" class="dw-i ${cur===key?"on":""}" data-mgo="${hash}">${mIcon(ic)}<span class="dw-l">${label}${sub?`<small>${esc(sub)}</small>`:""}</span>${bdg?`<b class="${hot?"hot":""}">${esc(bdg)}</b>`:""}</button>`;
+  $("#dw").innerHTML = `<div class="dw-bg"></div><aside class="dw-p" role="dialog" aria-label="メニュー">
+    <div class="dw-h"><div><small>LINOLA 特定技能</small>支援台帳</div><button type="button" class="dw-x" data-mx aria-label="閉じる">×</button></div>
+    ${it("home","home","ホーム","#/")}
+    ${hqOk()? it("hq","hq","Linola本部","#/hq","定時報告・全体図") : ""}
+    ${it("list","search","さがす・一覧","#/list", R? `受入企業 ${nC}社・在職 ${act.length}人` : "")}
+    <div class="dw-g">対応</div>
+    ${it("tt","pencil","履歴がまだの予定","#/tt","", nTT? nTT+"件" : "", true)}
+    ${it("entry","check","入国フォロー","#/entry","", nEn? nEn+"名" : "", true)}
+    <div class="dw-g">案件・情報</div>
+    ${it("pre","plane","入国前（内定後）","#/pre","", nPre? nPre+"件" : "")}
+    ${it("mk","sprout","見込み客（内定前の会社）","#/mk","", R? mkOpen().length+"社" : "")}
+    ${it("news","news","ニュース","#/news","", nNews? "新着 "+nNews : "", true)}
+    <div class="dw-g">台帳の手入れ</div>
+    ${it("newcompany","plus","企業を追加","#/newcompany")}
+    ${it("fix","link","名寄せ・ズレ確認","#/fix","", nFix? nFix+"件" : "", true)}
+    ${it("vcf","book","電話帳に入れる","#/vcf")}
+    ${ask? `<button type="button" class="dw-i" data-pushon>${mIcon("bell")}<span class="dw-l">催促を通知で受け取る</span></button>` : ""}
+    <button type="button" class="dw-i" data-mreload>${mIcon("reload")}<span class="dw-l">最新を読み込む${R? `<small>参照元の更新: ${esc(S.refreshedAt)}</small>` : ""}</span></button>
+    <div class="dw-f">版 ${BUILD}</div></aside>`;
+  $("#dw").hidden=false;
+}
+function menuClose(){ $("#dw").hidden=true; }
+$("#menuBtn").addEventListener("click", menuOpen);
+$("#dw").addEventListener("click", e=>{ const t=e.target; const g=t.closest("[data-mgo]");
+  if(g){ const h=g.dataset.mgo; menuClose(); if((location.hash||"#/")===h || (h==="#/" && route().view==="home")){ window.scrollTo(0,0); render(); } else go(h); return; }
+  if(t.closest("[data-mreload]")){ menuClose(); reloadRef(); return; }
+  if(t.closest("[data-pushon]") || t.closest("[data-mx]") || !t.closest(".dw-p")) menuClose(); });
+window.addEventListener("hashchange", menuClose);
+document.addEventListener("keydown", e=>{ if(e.key==="Escape") menuClose(); });
 // ホームの絞り込み：グループのボタンを押すと、その中の選択肢がひらく。選んだ数はボタンに出る
 let homeGrp="";
 function homeGrpSync(){
@@ -1106,7 +1213,7 @@ function viewFlagForm(type, rec){
 const unreadNews = () => { const n=S.news||{items:[],seen:{}}; const seen=(n.seen||{})[staff]||""; return (n.items||[]).filter(x=>x.at && x.at>seen); };
 function updateNewsBadge(){
   const u=S.ready?unreadNews().length:0; const b=$("#newsBdg");
-  if(b){ b.textContent=u>99?"99+":String(u); b.hidden=!u; }
+  const m=u+(S.ready?(S.orphans||[]).length:0); if(b){ b.textContent=m>99?"99+":String(m); b.hidden=!m; }
   const t=u+entryList().length+ttDue().length;
   document.title=(t?`(${t}) `:"")+"Linola 支援台帳";
   try{ if(navigator.setAppBadge){ if(t) navigator.setAppBadge(t); else navigator.clearAppBadge(); } }catch(e){}
@@ -1114,7 +1221,7 @@ function updateNewsBadge(){
 }
 function newsBar(){ const u=S.ready?unreadNews().length:0; return u? `<button type="button" class="newsbar">📰 新着ニュース ${u}件<span class="go">タップして確認 ›</span></button>` : ""; }
 // ---------- 画面の自動入れ替え（新しい画面が出たら、開き直さなくても新しくなる。入力中は入れ替えない） ----------
-const BUILD = "20261225a";
+const BUILD = "20261225b";
 async function checkBuild(){
   try{
     if(document.hidden) return;
@@ -1215,7 +1322,6 @@ function viewNews(){
 }
 
 // ---------- 名寄せ・ズレ確認（行き先のない記録を戻す／同じ会社の別名をまとめる。記録そのものは書き換えない） ----------
-const fixBar = () => (S.orphans||[]).length ? `<button type="button" class="fixbar">⚠ 行き先のない記録 ${S.orphans.length}件<span class="go">タップして直す ›</span></button>` : "";
 document.addEventListener("click", e=>{ if(e.target.closest && e.target.closest(".fixbar")) go("#/fix"); });
 // ---------- TimeTreeの予定 → 履歴の入れ忘れの催促（予定はサーバーが持つ。ここは出すだけ。人の名前は帯・一覧に出さない） ----------
 const TT_RULE = { "企面":["c",["面談","訪問","Zoom"]], "外面":["w",["面談","訪問","Zoom"]], "支援":["",["生活支援","訪問","面談","Zoom"]], "入国":["",["入管","生活支援","訪問","面談","Zoom"]], "対応":["",null] };
@@ -1227,11 +1333,10 @@ const ttDay = s => { const d=parseDate(s); return d? `${d.getMonth()+1}月${d.ge
 const ttDoneLocal = x => { const r=TT_RULE[x.mark]; if(!r) return false; return Object.values(S.logs).some(l=>{ const isW=l.type==="worker"; const w=isW?S.workers[l.wid]:null; if(!(l.cid===x.cid || (w && !w.moved && w.cid===x.cid))) return false; if(!TT_ANY.includes(l.kind)){ if(r[0] && !x.mk && (r[0]==="w")!==isW) return false; if(r[1] && !r[1].includes(l.kind)) return false; } return ttYmd(l.date)>=x.date; }); };
 const ttDue = () => { const t=S.tt; if(!S.ready||!t) return []; const now=Date.now(); return (t.items||[]).filter(x=>x.since<=now && !ttDoneLocal(x)).concat((t.unknown||[]).filter(x=>x.since<=now).map(x=>Object.assign({unk:true}, x))); };
 const ttStale = () => { const t=S.tt; if(!t) return ""; if(t.last && Date.now()-t.last<=13*3600000) return ""; const d=new Date((t.last||0)+9*3600000); return `<div class="banner ttstale">⚠ TimeTreeの読み込みが止まっています（${t.last?`最後：${d.getUTCMonth()+1}月${d.getUTCDate()}日 ${d.getUTCHours()}時`:"まだ一度も読み込んでいません"}）</div>`; };
-const ttBar = () => { const n=ttDue().length, q=((S.tt||{}).unknown||[]).length; return (n?`<button type="button" class="ttbar" data-ttgo="#/tt">📝 履歴がまだの予定 ${n}件<span class="go">タップして確認 ›</span></button>`:"")+(q?`<button type="button" class="ttbar q" data-ttgo="#/fix">📅 この予定はどの会社？ ${q}件<span class="go">タップして選ぶ ›</span></button>`:""); };
+const ttBar = () => { const n=ttDue().length, q=((S.tt||{}).unknown||[]).length; return (n?`<button type="button" class="ttbar hrow" data-ttgo="#/tt"><span class="ic">📝</span><span class="tx">履歴がまだの予定 </span><b class="n">${n}<small>件</small></b><span class="go">タップして確認 ›</span></button>`:"")+(q?`<button type="button" class="ttbar q hrow" data-ttgo="#/fix"><span class="ic">📅</span><span class="tx">この予定はどの会社？ </span><b class="n">${q}<small>件</small></b><span class="go">タップして選ぶ ›</span></button>`:""); };
 document.addEventListener("click", e=>{ const b=e.target.closest && e.target.closest("[data-ttgo]"); if(b) go(b.dataset.ttgo); });
-// ホームの「通知を受け取る」の帯：通知が使える端末で、まだ許可も登録もしていない時だけ出す。押すと許可の画面が出る。「あとで」で消せる
+// 「通知を受け取る」はメニューの中（まだ許可も登録もしていない端末だけ出す）。押すと許可の画面が出る
 const lsGet = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
-const pushBar = () => { try{ if(!staff || !pushCan() || Notification.permission!=="default" || lsGet("linola.push") || lsGet("linola.pushno")) return ""; }catch(e){ return ""; } return `<div id="pushBar" class="ttbar" style="background:#1F5FAD"><span data-pushon style="flex:1;cursor:pointer">🔔 履歴の催促を通知で受け取る<span class="go" style="margin-left:8px">タップ ›</span></span><span data-pushno style="font-weight:500;font-size:12px;opacity:.9;cursor:pointer;padding-left:10px">あとで</span></div>`; };
 document.addEventListener("click", e=>{ const t=e.target.closest && e.target; if(!t) return; if(t.closest("[data-pushon]")){ pushOn(); } else if(t.closest("[data-pushno]")){ try{ localStorage.setItem("linola.pushno","1"); }catch(x){} const pb=document.getElementById("pushBar"); if(pb) pb.remove(); } });
 window.addEventListener("hashchange", ()=>setTimeout(updateNewsBadge,0));
 const ttKeyOr = () => { const key=URL_KEY||KEY_DONE||(staff? "name:"+staff : ""); if(!key) toast("担当者が分かりません。自分用のURLから一度開いてください"); return key; };
@@ -1381,7 +1486,6 @@ function viewFix(){
 // ---------- 見込み客（内定前の会社）：Linolaの表にまだ無い会社。受入企業数などの数には入れない。履歴と予定（TimeTree）は会社と同じように付く ----------
 const mkAll = () => Object.values(S.mikomi||{});
 const mkOpen = () => mkAll().filter(p=>!p.state).sort((a,b)=>String(a.name).localeCompare(String(b.name),"ja"));
-const mkGo = () => `<button type="button" class="mkgo" data-go="#/mk">🌱 見込み客（内定前の会社）<small>${mkOpen().length}社</small><span class="go">ひらく ›</span></button>`;
 const mkFrom = cid => { const l=mkAll().filter(p=>p.to===cid); return l.length ? kv("見込み客の時の名前", l.map(p=>p.name).join("、")) : ""; };
 const mkTT = id => ttDue().filter(x=>!x.unk && x.mk && x.cid===id);
 const mkRule = mark => { const r=TT_RULE[mark]; return r&&r[1] ? `「${r[1].join("」か「")}」の履歴` : "履歴（どの種類でも）"; };
@@ -1505,12 +1609,12 @@ function viewCompanyForm(c){
     <div class="btns"><button class="btn primary" type="submit">${isNew?"登録する":"保存する"}</button><button class="btn ghost" type="button" id="cancel">キャンセル</button>
     ${!isNew?`<button class="btn ghost danger" type="button" id="delC" style="margin-left:auto">企業を削除</button>`:""}</div>
   </form></div>`;
-  $("#cancel").addEventListener("click", ()=>{ if(isNew) go("#/"); else render(); });
+  $("#cancel").addEventListener("click", ()=>{ if(isNew) go("#/list"); else render(); });
   $("#cf").addEventListener("submit", async e=>{ e.preventDefault(); const f=new FormData(e.target); const d=Object.assign({},c); for(const [k,v] of f.entries()) d[k]=String(v).trim(); d.staff=staff; if(!d.staff){ toast("先に担当者を選んでください"); openStaff(true); return; }
     const btn=e.target.querySelector("button"); btn.disabled=true;
     try{ const id=await call("saveCompany", d); d.id=id; d.src="own"; d.category="追加"; S.companies[id]=d; toast(isNew?"登録しました":"保存しました"); go(`#/c/${encodeURIComponent(id)}`); render(); }
     catch(err){ toast("保存に失敗"); btn.disabled=false; } });
-  const dc=$("#delC"); if(dc) dc.addEventListener("click", async ()=>{ if(workersOf(c.id).length){ alert("所属の外国人がいる企業は削除できません"); return; } if(confirm(`「${c.name}」を削除しますか？`)){ await call("deleteOwn","company",c.id); delete S.companies[c.id]; go("#/"); } });
+  const dc=$("#delC"); if(dc) dc.addEventListener("click", async ()=>{ if(workersOf(c.id).length){ alert("所属の外国人がいる企業は削除できません"); return; } if(confirm(`「${c.name}」を削除しますか？`)){ await call("deleteOwn","company",c.id); delete S.companies[c.id]; go("#/list"); } });
 }
 
 // 個人のページの上の箱：名前の下に、項目ごとに分けて出す
@@ -1780,8 +1884,6 @@ function viewPreCase(id){
   $("#editP").addEventListener("click", ()=>viewPreForm(p));
   $("#delP").addEventListener("click", async ()=>{ if(!confirm(`「${p.cname}」の内定案件を削除しますか？`)) return; try{ await call("deletePre", p.id); delete S.pre[p.id]; cachePre(); go("#/pre"); }catch(_){ toast("削除に失敗"); } });
 }
-function syncTabs(view){ const t = (view==="pre"||view==="prec"||view==="newpre")?"pre":(view==="news"?"news":"home"); document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("on", b.dataset.tab===t)); }
-document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click", ()=>go(b.dataset.tab==="pre"?"#/pre":b.dataset.tab==="news"?"#/news":"#/")));
 
 // 顔写真タップで拡大表示
 document.addEventListener("click", e=>{ const im=e.target.closest(".wphoto img"); if(!im) return; const lb=document.createElement("div"); lb.className="lb"; const big=document.createElement("img"); big.src=im.src; big.alt=""; lb.appendChild(big); lb.addEventListener("click", ()=>lb.remove()); document.body.appendChild(lb); });
