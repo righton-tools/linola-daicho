@@ -505,8 +505,17 @@ function openStaff(first){
       ${list.length?`<label>名前<select name="name" required><option value="">選択してください</option>${opts}</select></label>`:`<label>名前（スタッフ一覧が未設定のため手入力）<input name="name" value="${esc(staff)}" required></label>`}
       ${staff?`<label>パスコード<input name="pin" type="password" inputmode="numeric" autocomplete="off" required></label>`:""}
       <div class="btns"><button class="btn primary" type="submit">${staff?"変更する":"決定"}</button>${staff||!first?`<button class="btn ghost" type="button" id="sfCancel">閉じる</button>`:""}</div>
+    </form>
+    <form class="f" id="kf" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
+      <p class="note" style="margin:0">${KEY_DONE||URL_KEY?"この端末：キー登録ずみ ✓":"この端末：キーがまだ入っていません。管理者からもらった自分のキーを入れてください（1回だけ）。"}</p>
+      <label>自分のキー<input name="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" ${KEY_DONE||URL_KEY?'placeholder="入れ直す時だけ"':"required"}></label>
+      <div class="btns"><button class="btn" type="submit">キーを登録する</button></div>
     </form></div>`;
   ov.hidden=false;
+  $("#kf").addEventListener("submit", async e=>{ e.preventDefault(); const k=String(new FormData(e.target).get("key")||"").trim(); if(!k) return; const btn=e.target.querySelector("button"); btn.disabled=true; btn.textContent="確かめています…";
+    let nm=""; try{ nm=await call("resolveStaff", k); }catch(_){ nm=null; }
+    if(!nm){ toast(nm===null?"通信に失敗しました。もう一度お願いします":"キーが違います"); btn.disabled=false; btn.textContent="キーを登録する"; return; }
+    KEY_DONE=k; try{ localStorage.setItem("linola.key", k); }catch(_){} setStaff(nm); ov.hidden=true; toast("キーを登録しました：" + nm); render(); loadReport(true).catch(()=>{}); });
   const c=$("#sfCancel"); if(c) c.addEventListener("click", ()=>{ ov.hidden=true; });
   $("#sf").addEventListener("submit", async e=>{
     e.preventDefault(); const f=new FormData(e.target); const name=(f.get("name")||"").trim(); if(!name) return;
@@ -1105,7 +1114,7 @@ function updateNewsBadge(){
 }
 function newsBar(){ const u=S.ready?unreadNews().length:0; return u? `<button type="button" class="newsbar">📰 新着ニュース ${u}件<span class="go">タップして確認 ›</span></button>` : ""; }
 // ---------- 画面の自動入れ替え（新しい画面が出たら、開き直さなくても新しくなる。入力中は入れ替えない） ----------
-const BUILD = "20261224a";
+const BUILD = "20261225a";
 async function checkBuild(){
   try{
     if(document.hidden) return;
