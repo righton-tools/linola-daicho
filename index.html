@@ -447,14 +447,31 @@ try { staff = localStorage.getItem("linola.staff") || ""; } catch(e){}
 // 担当者キー（?k=）は保存先（Google側）で氏名に変換する。変換結果は端末に記憶して毎回は問い合わせない
 const URL_KEY = (new URLSearchParams(location.search).get("k") || "").trim();
 let KEY_DONE = ""; try{ KEY_DONE = localStorage.getItem("linola.key") || ""; }catch(e){}
+let KEY_NEW = ""; // この回に入れ直したキー（URLのキーが古い時も、こちらを先に使う）
 
 // ---------- server ----------
 const API = "https://script.google.com/macros/s/AKfycbzqWNTd8wMVere3jQVfqRdQi_0kg4PGHdiqFtgvk-3yUNFaMkaUOG6_Su0JQIxcdXb5/exec";
 const call = async (fn, ...args) => {
-  const r = await fetch(API, { method:"POST", body: JSON.stringify({ fn, args, k: (URL_KEY || KEY_DONE || undefined), s: (staff || undefined) }), redirect:"follow" });
+  const r = await fetch(API, { method:"POST", body: JSON.stringify({ fn, args, k: (KEY_NEW || URL_KEY || KEY_DONE || undefined), s: (staff || undefined) }), redirect:"follow" });
   const t = await r.text(); let j; try{ j = JSON.parse(t); }catch(e){ throw new Error("サーバー応答が不正です"); }
-  if(!j.ok) throw new Error(j.error || "error"); if(!READ_FNS.includes(fn)) noteWrite(); return j.result;
+  if(!j.ok){ if(j.error==="KEY_REQUIRED"){ keyGate(); const e=new Error("キーの登録が必要です"); e.keyReq=true; throw e; } throw new Error(j.error || "error"); } if(!READ_FNS.includes(fn)) noteWrite(); return j.result;
 };
+// キーが無い（または無効になった）端末：キーを入れる画面を出す。正しいキーが入るまで台帳の中身は出さない（2026/12/26 キー必須化）
+function keyGate(){
+  if(S.gate) return; S.gate=true; S.ready=false;
+  try{ localStorage.removeItem("linola.cache"); }catch(_){}
+  $("#main").innerHTML=`<div class="empty">キーの登録が必要です</div>`;
+  const ov=$("#staffOv");
+  ov.innerHTML=`<div class="sheet"><h3>自分のキーを入れてください</h3>
+    <p class="note">この端末にキーが入っていません。管理者からもらった自分のキーを入れると、次からはそのまま開けます（1回だけ）。</p>
+    <form class="f" id="kg"><label>自分のキー<input name="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+    <div class="btns"><button class="btn primary" type="submit">登録して開く</button></div></form></div>`;
+  ov.hidden=false;
+  $("#kg").addEventListener("submit", async e=>{ e.preventDefault(); const k=String(new FormData(e.target).get("key")||"").trim(); if(!k) return; const btn=e.target.querySelector("button"); btn.disabled=true; btn.textContent="確かめています…";
+    let nm=""; try{ nm=await call("resolveStaff", k); }catch(_){ nm=null; }
+    if(!nm){ toast(nm===null?"通信に失敗しました。もう一度お願いします":"キーが違います"); btn.disabled=false; btn.textContent="登録して開く"; return; }
+    KEY_NEW=k; KEY_DONE=k; try{ localStorage.setItem("linola.key", k); }catch(_){} setStaff(nm); S.gate=false; ov.hidden=true; toast("キーを登録しました：" + nm); $("#main").innerHTML=`<div class="empty">読み込み中…</div>`; load(false, true); });
+}
 // 保存（書き込み）の時刻を覚える。保存より前に始まった読み込みの結果で、保存した内容を古い中身に戻さないため
 const READ_FNS=["getAll","getPhoto","getPhotos","getReport","resolveStaff","checkPin","pushKey","pushTargets"];
 function noteWrite(){ S.wAt=Date.now(); S.needFetch=true; clearTimeout(S.wTimer); S.wTimer=setTimeout(()=>refresh(false), 2500); }
@@ -482,7 +499,7 @@ async function load(silent, fresh, auto){
     applyData(d, false); S.needFetch=false;
     try{ localStorage.setItem("linola.cache", JSON.stringify(d)); }catch(e){}
     setDot("on"); if(auto && wasReady && busyInput()) S.pendingRender=true; else render(); loadReport(!!fresh).catch(()=>{});
-  }catch(e){ setDot("err"); toast("読み込みに失敗: "+(e.message||e)); if(!S.ready){ $("#main").innerHTML=`<div class="empty">読み込みに失敗しました<br><button class="btn" onclick="location.reload()">再読み込み</button></div>`; } }
+  }catch(e){ setDot("err"); if(e.keyReq) return; toast("読み込みに失敗: "+(e.message||e)); if(!S.ready){ $("#main").innerHTML=`<div class="empty">読み込みに失敗しました<br><button class="btn" onclick="location.reload()">再読み込み</button></div>`; } }
 }
 function setDot(st){ const d=$("#dot"); d.className="dot "+(st==="on"?"on":st==="sync"?"local":""); d.title = st==="on"?"サーバーと同期済み":st==="sync"?"同期中…":"同期エラー"; }
 
@@ -588,7 +605,7 @@ function openStaff(first){
   $("#kf").addEventListener("submit", async e=>{ e.preventDefault(); const k=String(new FormData(e.target).get("key")||"").trim(); if(!k) return; const btn=e.target.querySelector("button"); btn.disabled=true; btn.textContent="確かめています…";
     let nm=""; try{ nm=await call("resolveStaff", k); }catch(_){ nm=null; }
     if(!nm){ toast(nm===null?"通信に失敗しました。もう一度お願いします":"キーが違います"); btn.disabled=false; btn.textContent="キーを登録する"; return; }
-    KEY_DONE=k; try{ localStorage.setItem("linola.key", k); }catch(_){} setStaff(nm); ov.hidden=true; toast("キーを登録しました：" + nm); render(); loadReport(true).catch(()=>{}); });
+    KEY_NEW=k; KEY_DONE=k; try{ localStorage.setItem("linola.key", k); }catch(_){} setStaff(nm); ov.hidden=true; toast("キーを登録しました：" + nm); render(); loadReport(true).catch(()=>{}); });
   const c=$("#sfCancel"); if(c) c.addEventListener("click", ()=>{ ov.hidden=true; });
   $("#sf").addEventListener("submit", async e=>{
     e.preventDefault(); const f=new FormData(e.target); const name=(f.get("name")||"").trim(); if(!name) return;
@@ -1284,7 +1301,7 @@ function updateNewsBadge(){
 }
 function newsBar(){ const u=S.ready?unreadNews().length:0; return u? `<button type="button" class="newsbar">📰 新着ニュース ${u}件<span class="go">タップして確認 ›</span></button>` : ""; }
 // ---------- 画面の自動入れ替え（新しい画面が出たら、開き直さなくても新しくなる。入力中は入れ替えない） ----------
-const BUILD = "20261226a";
+const BUILD = "20261226b";
 async function checkBuild(){
   try{
     if(document.hidden) return;
