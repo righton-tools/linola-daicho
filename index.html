@@ -499,6 +499,8 @@ const tokurei = w => { if(w.retired || !applying(w)) return null; const n=daysTo
 const applyPill = w => { const m=tokurei(w); if(m===null) return `<span class="pill acc">申請中</span>`; return m<0? `<span class="pill crit">申請中・特例期間切れ ${-m}日</span>` : `<span class="pill ${m<=30?"crit":"warn"}">申請中・特例あと${m}日</span>`; };
 // 検索のことば合わせ：ひらがな/カタカナ・全角/半角・大文字/小文字・空白・「・」のちがいを無視。空白で区切ると「全部を含む」
 const sKey = t => String(t||"").normalize("NFKC").toLowerCase().replace(/[\u3041-\u3096]/g, c=>String.fromCharCode(c.charCodeAt(0)+96)).replace(/[\s・･.\-－‐'’()（）]/g,"");
+// 人を探す時に当てる項目：名前・フリガナ・通称・国・性別・日本語・分野・送出機関・特徴・状態（在職／入国前／退職／退職予定）・配属先。在留カード番号・電話・住所・生年月日は当てない
+const wSearch = (w, c) => { const g=String(w.gender||"").trim(); return [w.name,w.kana,w.nick,w.nationality,g,(g==="男"||g==="女")?g+"性":"",w.jp,w.field,w.agency,w.trait,w.retired?"退職":(isPre(w)?"入国前":"在職"),(!w.retired&&w.pending)?"退職予定":"",w.store||(c||{}).store]; };
 const sHit = (q, fields) => { const ws=String(q||"").trim().split(/[\s　]+/).map(sKey).filter(Boolean); if(!ws.length) return true; const hay=fields.map(sKey).join("|"); return ws.every(x=>hay.includes(x)); };
 const exDays = w => applying(w) ? null : daysTo(w.expiry);
 const expiryPill = w => { if(w.retired) return `<span class="pill ret">退職</span>`; let p=w.pending?`<span class="pill warn">退職予定${w.retireDate?" "+esc(w.retireDate):""}</span> `:""; if(applying(w)) return p+applyPill(w); const n=exDays(w); if(n===null) return p; if(n<0) return p+`<span class="pill crit">期限切れ ${-n}日</span>`; if(n<=90) return p+`<span class="pill warn">期限まで${n}日</span>`; if(w.expiryUpdated) return p+`<span class="pill ok">更新済</span>`; return p; };
@@ -671,7 +673,7 @@ function viewList(){
       <div class="tile" data-tile="w:pre"><b>${waiting.length}</b><span>入国前</span></div>
     </div>
     <div class="cnt">在職者＝すでに国内で働いている人。入国前・退職（支援対象外）は入れていません。${cPreOnly?`入国前の人だけの企業 ${cPreOnly}社は、受入企業数に入れていません。`:""}</div>
-    <div class="search"><input id="q" type="search" placeholder="${filt.mode==="w"?"名前・通称・企業名・店舗で検索（空白で区切ると両方）":"企業名・店舗・外国人名で検索（空白で区切ると両方）"}" value="${esc(filt.q)}" autocomplete="off"></div>
+    <div class="search"><input id="q" type="search" placeholder="${filt.mode==="w"?"名前・通称・国・性別・店舗など（空白で区切って絞る）":"企業名・店舗・人の名前・国など（空白で区切って絞る）"}" value="${esc(filt.q)}" autocomplete="off"></div>
     ${(()=>{ const FL=[["entry","入国フォロー"+(entryList().length?` ${entryList().length}`:"")],["follow","対応中"+(nFollow?` ${nFollow}`:"")],["due","対応期限7日以内"+(nDue?` ${nDue}`:"")],["active","在職者あり"],["work","在職"],["pre",filt.mode==="w"?"入国前":"入国前あり"],["expired","期限切れ"],["warn","90日以内"],["warn30","30日以内"],["warn120","120日以内"],["apply","申請中"],["pending","退職予定"],["retired",filt.mode==="w"?"退職":"退職者あり"],["mine","メインが自分"],["nomain","メイン未設定"]].filter(([k])=>HOME_FLAGS[filt.mode==="w"?"w":"c"].includes(k)).sort((a,b)=>{ const o=HOME_FLAGS[filt.mode==="w"?"w":"c"]; return o.indexOf(a[0])-o.indexOf(b[0]); });
       const chip=([k,l])=>`<button class="chip ${filt.flags.includes(k)?"on":""}" data-flag="${k}">${l}</button>`; const pick=ks=>FL.filter(x=>ks.includes(x[0])).map(chip).join("");
       const GR=[["g1","対応",pick(["entry","follow","due"]),"選んだものを「すべて満たす」"],["g2","在留期限",pick(["apply","warn120","warn","warn30","expired"]),"選んだものを「すべて満たす」"],["g3","在職・退職",pick(["active","work","pre","pending","retired"]),filt.mode==="w"?"「在職・入国前・退職」は、選んだものの「どれか」":"選んだものを「すべて満たす」"],["g4","担当",pick(["mine","nomain"]),"選んだものを「すべて満たす」"],["g5","地域",prefs.map(p=>`<button class="chip pref ${filt.prefs.includes(p)?"on":""}" data-pref="${esc(p)}">${esc(p)}</button>`).join(""),"選んだ都道府県の「どれか」"],["g6","アポ・営業",salesChips(),"営業どうし・アポどうしは「どれか」。営業とアポの両方を選ぶと「両方に当てはまる」"]].filter(g=>g[2]);
@@ -957,7 +959,7 @@ function homeList(){ homeGrpSync();
     if(has("retired") && !ws.some(w=>w.retired)) return false;
     if(has("active") && !ws.some(isWork)) return false;
     if(has("pre") && !ws.some(isPre)) return false;
-    if(q && !sHit(q,[c.name,...(c.alt||[]),c.store,c.city,c.pref,c.contact].concat(...ws.map(w=>[w.name,w.kana,w.nick,w.store])))) return false;
+    if(q){ const cf=[c.name,...(c.alt||[]),c.store,c.city,c.pref,c.contact,c.field]; if(!sHit(q,cf.concat(...ws.map(w=>[w.name,w.kana,w.nick,w.store]))) && !ws.some(w=>sHit(q,cf.concat(wSearch(w,c))))) return false; }
     return true;
   });
   if(has("follow")||has("due")) rows.sort((a,b)=>{ const fa=fmap[a.id], fb=fmap[b.id]; return ((fa.days??1e9)-(fb.days??1e9)) || (fb.level-fa.level); });
@@ -986,7 +988,7 @@ function homeListW(el){
     if(has("follow") && !(w.follow&&w.follow.open)) return false;
     if(has("due")){ const d=w.follow&&w.follow.open?daysTo(w.follow.next):null; if(!(d!==null&&d<=7)) return false; }
     if(has("mine") && !(staff && c.main===staff)) return false;
-    if(q && !sHit(q,[w.name,w.kana,w.nick,w.nationality,c.name,...(c.alt||[]),w.store||c.store,c.city,c.pref])) return false;
+    if(q && !sHit(q,wSearch(w,c).concat([c.name,...(c.alt||[]),c.city,c.pref]))) return false;
     return true; });
   const cn=w=>String((S.companies[w.cid]||{}).name||""); const ex=w=>{ const n=exDays(w); return n===null?1e9:n; }; const fd=w=>{ const d=w.follow&&w.follow.open?daysTo(w.follow.next):null; return d===null?1e9:d; };
   const byName=(a,b)=>cn(a).localeCompare(cn(b),"ja") || a.name.localeCompare(b.name);
@@ -1282,7 +1284,7 @@ function updateNewsBadge(){
 }
 function newsBar(){ const u=S.ready?unreadNews().length:0; return u? `<button type="button" class="newsbar">📰 新着ニュース ${u}件<span class="go">タップして確認 ›</span></button>` : ""; }
 // ---------- 画面の自動入れ替え（新しい画面が出たら、開き直さなくても新しくなる。入力中は入れ替えない） ----------
-const BUILD = "20261225d";
+const BUILD = "20261226a";
 async function checkBuild(){
   try{
     if(document.hidden) return;
