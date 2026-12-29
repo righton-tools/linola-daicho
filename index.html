@@ -639,6 +639,7 @@ function render(){
   if(r.view==="tt") return viewTT();
   if(r.view==="mk") return viewMikomiList();
   if(r.view==="m") return viewMikomi(r.id);
+  if(r.view==="flags") return viewFlagList();
   if(r.view==="newmk") return viewMikomiForm(null);
   if(r.view==="report") return viewReport();
   if(r.view==="hq") return viewHq();
@@ -672,7 +673,7 @@ function viewHome(){
     </div>
     <div id="hdash" ${sq?"hidden":""}>
     ${ttStale()}
-    <section class="hrows">${(ttBar()+entryBar()) || `<div class="hnone">✓ 履歴がまだの予定・入国フォローはありません</div>`}</section>
+    <section class="hrows">${(jkBar()+ttBar()+entryBar()) || `<div class="hnone">✓ 見込み客への連絡・要チェックのやること・履歴がまだの予定・入国フォローはありません</div>`}</section>
     <section class="hcard">
       <div class="hcard-h"><h2>在留期限</h2><span>数字を押すと一覧が出ます</span></div>
       <div class="kpi">
@@ -758,6 +759,7 @@ function menuOpen(){
     ${it("entry","check","入国フォロー","#/entry","", nEn? nEn+"名" : "", true)}
     <div class="dw-g">案件・情報</div>
     ${it("pre","plane","入国前（内定後）","#/pre","", nPre? nPre+"件" : "")}
+    ${it("flags","check","要チェック・やること","#/flags","", R? (n=>n? "やること "+n+"件" : "")((S.flags||[]).filter(f=>f.kind==="todo"&&!f.doneAt).length) : "")}
     ${it("mk","sprout","見込み客（内定前の会社）","#/mk","", R? mkOpen().length+"社" : "")}
     ${it("news","news","ニュース","#/news","", nNews? "新着 "+nNews : "", true)}
     <div class="dw-g">台帳の手入れ</div>
@@ -1077,7 +1079,7 @@ function followCard(scope, rec){ if(!rec) return ""; const f=rec.follow&&rec.fol
     </div>
     ${past.length? `<button class="btn" id="fPast" type="button" data-t="これまでの対応（${past.length}件）" style="margin-top:12px;width:100%">▼ これまでの対応（${past.length}件）</button><div id="fPastList" style="display:none">${past.map(h=>`<div class="fpast" style="padding:10px 0;border-top:1px solid var(--line)">${scope==="company"&&h.type==="worker"?`<div style="font-size:12.5px;color:var(--muted)">${esc(h.tname||"")}</div>`:""}<div style="white-space:pre-wrap;overflow-wrap:anywhere">${h.note? esc(h.note) : "（内容なし）"}</div><div style="margin-top:3px;font-size:12px;color:var(--muted)">登録 ${esc(h.staff||"")} ${esc(h.at||"")} → 完了 ${esc(h.doneBy||"")} ${esc(h.doneAt||"")}</div></div>`).join("")}</div>` : ""}
   </div></section>`; }
-function logSection(scope, pred, rec){
+function logSection(scope, pred, rec, mk){
   const logs = sortLogs(Object.values(S.logs).filter(pred)); const f=rec&&rec.follow&&rec.follow.open?rec.follow:null;
   return `${followCard(scope, rec)}<section class="sec"><div class="sec-h"><h2>対応履歴 ${logs.length?`(${logs.length})`:""}</h2></div>
     <div class="card">
@@ -1088,6 +1090,7 @@ function logSection(scope, pred, rec){
           <label>入力者<input value="${esc(staff||"未設定")}" disabled></label>
         </div>
         <label>内容<textarea name="text" placeholder="行ったこと・話した内容・次にやること" required></textarea></label>
+        ${mk?`<div class="grid2"><label>次いつ連絡するか<input name="next" type="date"></label><label>用件（空でもよい）<input name="nextNote" maxlength="200" placeholder="例：返事を聞く"></label></div><div class="cnt" style="margin:0">入れると、今の「対応中の件」は完了になり、次の連絡日に入れかわります。空なら、今のまま残ります。</div>`:""}
         <div class="btns"><button class="btn primary" type="submit">履歴を追加</button></div>
       </form>
     </div>
@@ -1131,7 +1134,7 @@ function wireLogs(base, rec){
     const data=Object.assign({}, base, {date:f.get("date"), kind:f.get("kind"), staff:st, text:(f.get("text")||"").trim()});
     if(!data.text) return;
     const btn=e.target.querySelector("button[type=submit]"); btn.disabled=true; btn.textContent="保存中…";
-    try{ let id; if(base.mk){ const key=ttKeyOr(); if(!key) throw new Error("担当者が分かりません"); id=await call("mikomiLog", key, data); } else id=await call("addLog", data); S.logs[id]=Object.assign({id, createdAt:new Date().toISOString()}, data); draftClear(draftKey()); toast("履歴を追加しました"); render(); }
+    try{ let id; if(base.mk){ const key=ttKeyOr(); if(!key) throw new Error("担当者が分かりません"); const nx=String(f.get("next")||""), nn=String(f.get("nextNote")||"").trim(); id=await call("mikomiLog", key, nx? Object.assign({next:nx, nextNote:nn}, data) : data); if(nx && rec) rec.follow={open:true, level:(rec.follow&&rec.follow.level)||2, next:nx.replace(/-/g,"/"), note:nn||"連絡する", staff:st, at:today()}; } else id=await call("addLog", data); S.logs[id]=Object.assign({id, createdAt:new Date().toISOString()}, data); draftClear(draftKey()); toast("履歴を追加しました"); render(); }
     catch(err){ toast("保存に失敗: "+(err.message||err)); btn.disabled=false; btn.textContent="履歴を追加"; }
   });
   // 履歴の編集：その場で 日付・種別・内容 を直す（入力者はそのまま。直した記録はサーバーの「変更記録」に残る）
@@ -1260,7 +1263,7 @@ const wrow = w => `<button class="row" data-go="#/w/${encodeURIComponent(w.id)}"
 }
 
 // ---- 要チェック（重要情報）：人・企業とのつながり＋自由メモ。本人のページと相手のページの両方に出る ----
-const flagsOf = (type,id) => (S.flags||[]).filter(f => (f.type===type && f.tid===id) || (f.kind==="rel" && f.otype===type && f.oid===id));
+const flagsOf = (type,id) => (S.flags||[]).filter(f => !f.doneAt).filter(f => (f.type===type && f.tid===id) || (f.kind==="rel" && f.otype===type && f.oid===id));
 const flagPill = (type,id) => { const n=flagsOf(type,id).length; return n ? `<span class="pill flag">要チェック ${n}</span>` : ""; };
 function flagSection(type, rec){
   const fl = flagsOf(type, rec.id);
@@ -1272,26 +1275,27 @@ function flagSection(type, rec){
       const go = ot==="worker" ? "#/w/"+encodeURIComponent(oid) : "#/c/"+encodeURIComponent(oid);
       return `<div class="flag"><button type="button" class="flink" data-go="${go}">${ot==="worker"?"👤":"🏢"} ${esc(on)}</button><span class="frel">${esc(f.rel||"関係あり")}</span>${f.text?`<div class="ftxt">${esc(f.text)}</div>`:""}${meta}</div>`;
     }
-    return `<div class="flag"><div class="ftxt">${esc(f.text)}</div>${meta}</div>`;
+    return `<div class="flag"><div class="ftxt">${esc(f.text)}</div>${f.kind==="todo"?todoWhen(f)+todoBtns(f):""}${meta}</div>`;
   };
   return `<section class="sec"><div class="sec-h"><h2>要チェック${fl.length?` <span class="pill flag">${fl.length}</span>`:""}</h2><button class="act" id="addFlag">＋ 追加</button></div>
-    <div class="card fcard">${fl.map(item).join("") || `<div class="empty">重要情報はありません（つながり・注意点を登録できます）</div>`}</div></section>`;
+    <div class="card fcard">${fl.map(item).join("") || `<div class="empty">重要情報はありません（やること・つながり・注意点を登録できます）</div>`}</div></section>`;
 }
 function wireFlags(type, rec){
-  const b=$("#addFlag"); if(b) b.addEventListener("click", ()=>viewFlagForm(type, rec));
+  wireTodo(); const b=$("#addFlag"); if(b) b.addEventListener("click", ()=>viewFlagForm(type, rec));
   document.querySelectorAll("[data-fdel]").forEach(b=>b.addEventListener("click", async ()=>{ if(!confirm("この要チェック項目を削除しますか？")) return; try{ await call("deleteFlag", b.dataset.fdel); S.flags=(S.flags||[]).filter(f=>f.id!==b.dataset.fdel); toast("削除しました"); render(); }catch(err){ toast("削除に失敗"); } }));
 }
 function viewFlagForm(type, rec){
   $("#title").innerHTML=`<span class="brand">要チェック</span>${esc(rec.name)}`;
   $("#main").innerHTML=`<div class="card"><form class="f" id="ff">
-    <div class="seg"><label class="chk"><input type="radio" name="kind" value="rel" checked> 人・企業とのつながり</label><label class="chk"><input type="radio" name="kind" value="memo"> 自由メモ</label></div>
-    <div id="relBox">
+    <div class="seg"><label class="chk"><input type="radio" name="kind" value="todo" checked> やること</label><label class="chk"><input type="radio" name="kind" value="rel"> 人・企業とのつながり</label><label class="chk"><input type="radio" name="kind" value="memo"> 自由メモ</label></div>
+    <div id="relBox" hidden>
       <label>相手を検索<input id="fq" placeholder="名前・企業名で検索（台帳に登録済みの人・企業）" autocomplete="off"></label>
       <div class="list" id="fres"></div>
       <div class="picked" id="fpicked">相手：未選択</div>
       <label>関係<input name="rel" list="rels" placeholder="例：知り合い・親族・同郷・元同僚・紹介者"><datalist id="rels"><option value="知り合い"><option value="友人"><option value="親族"><option value="同郷"><option value="元同僚"><option value="紹介者"><option value="元勤務先"><option value="取引先"></datalist></label>
     </div>
-    <label>内容<textarea name="text" placeholder="重要なこと・注意点（つながりの場合は補足）"></textarea></label>
+    <label><span id="fTxtL">何をするか</span><textarea name="text" placeholder="例：在留カードのコピーをもらう"></textarea></label>
+    <div id="dueBox" style="display:flex;flex-direction:column;gap:10px"><div class="seg" style="flex-direction:column;align-items:flex-start;gap:10px"><label class="chk"><input type="radio" name="dtype" value="until" checked> この日までに（早く終わらせてもよい。1週間前から知らせる）</label><label class="chk"><input type="radio" name="dtype" value="on"> この日に（当日しかできない。前日と当日に知らせる）</label></div><label>日にち（空でもよい。空なら、ホームにも通知にも出しません）<input name="date" type="date"></label></div>
     <div class="btns"><button class="btn primary" type="submit">保存</button><button class="btn ghost" type="button" id="cancel">キャンセル</button></div>
   </form></div>`;
   let picked=null;
@@ -1301,13 +1305,14 @@ function viewFlagForm(type, rec){
     $("#fres").innerHTML = r.map((x,i)=>`<button type="button" class="row" data-pick="${i}"><div class="body"><div class="t">${x.t==="worker"?"👤":"🏢"} ${esc(x.name)}</div><div class="s">${esc(x.sub)}</div></div></button>`).join("");
     document.querySelectorAll("[data-pick]").forEach(b=>b.addEventListener("click", ()=>{ picked=r[Number(b.dataset.pick)]; $("#fpicked").innerHTML=`相手：<b>${picked.t==="worker"?"👤":"🏢"} ${esc(picked.name)}</b>`; $("#fres").innerHTML=""; $("#fq").value=""; })); };
   $("#fq").addEventListener("input", e=>show(e.target.value));
-  document.querySelectorAll("[name=kind]").forEach(r=>r.addEventListener("change", ()=>{ $("#relBox").hidden = document.querySelector("[name=kind]:checked").value!=="rel"; }));
+  document.querySelectorAll("[name=kind]").forEach(r=>r.addEventListener("change", ()=>{ const v=document.querySelector("[name=kind]:checked").value; $("#relBox").hidden = v!=="rel"; $("#dueBox").style.display = v==="todo"?"flex":"none"; $("#fTxtL").textContent = v==="todo"?"何をするか":"内容"; $("#ff textarea").placeholder = v==="todo"?"例：在留カードのコピーをもらう":"重要なこと・注意点（つながりの場合は補足）"; }));
   $("#cancel").addEventListener("click", render);
   $("#ff").addEventListener("submit", async e=>{ e.preventDefault(); const f=new FormData(e.target); const st=staff; if(!st){ toast("先に担当者を選んでください"); openStaff(true); return; }
     const kind=f.get("kind"); const text=(f.get("text")||"").trim();
     if(kind==="rel" && !picked){ toast("相手を選んでください"); return; }
-    if(kind==="memo" && !text){ toast("内容を入力してください"); return; }
-    const o={type, tid:rec.id, tname:rec.name, kind, otype:picked?picked.t:"", oid:picked?picked.id:"", oname:picked?picked.name:"", rel:kind==="rel"?(f.get("rel")||"").trim():"", text, staff:st};
+    const dtype=f.get("dtype")==="on"?"on":"until"; if(kind==="todo" && dtype==="on" && !f.get("date")){ toast("「この日に」は、日にちを入れてください"); return; }
+    if(kind!=="rel" && !text){ toast("内容を入力してください"); return; }
+    const o={type, tid:rec.id, tname:rec.name, kind, dtype, date:kind==="todo"?String(f.get("date")||"").replace(/-/g,"/"):"", otype:kind==="rel"?picked.t:"", oid:kind==="rel"?picked.id:"", oname:kind==="rel"?picked.name:"", rel:kind==="rel"?(f.get("rel")||"").trim():"", text, staff:st};
     const btn=e.target.querySelector("button"); btn.disabled=true;
     try{ const id=await call("addFlag", o); S.flags=S.flags||[]; S.flags.push(Object.assign({id, createdAt:new Date().toISOString()}, o)); toast("保存しました"); render(); }catch(err){ toast("保存に失敗: "+(err.message||err)); btn.disabled=false; }
   });
@@ -1325,7 +1330,7 @@ function updateNewsBadge(){
 }
 function newsBar(){ const u=S.ready?unreadNews().length:0; return u? `<button type="button" class="newsbar">📰 新着ニュース ${u}件<span class="go">タップして確認 ›</span></button>` : ""; }
 // ---------- 画面の自動入れ替え（新しい画面が出たら、開き直さなくても新しくなる。入力中は入れ替えない） ----------
-const BUILD = "20261227a";
+const BUILD = "20261229a";
 async function checkBuild(){
   try{
     if(document.hidden) return;
@@ -1587,6 +1592,51 @@ function viewFix(){
     try{ await call("deleteAlias", key, b.dataset.adel); toast("取り消しました"); await load(true); }catch(err){ toast("取消に失敗: "+(err.message||err)); b.disabled=false; } }));
 }
 
+// ---------- 期日が来たらホームに出す：見込み客＝次の連絡日（「対応中の件」の次回対応日）の当日から／要チェックの「やること」＝「この日まで」は期限の7日前から・「この日」（当日しかできないこと）は当日から。どれも済ませるまで出し続ける ----------
+const JK_PRE = 7;
+const jkHit = x => x.d <= (x.f.dtype==="on" ? 0 : JK_PRE);
+const jkMk = () => mkOpen().filter(p=>p.follow&&p.follow.open&&daysTo(p.follow.next)!==null).map(p=>({p, d:daysTo(p.follow.next)})).sort((a,b)=>a.d-b.d);
+const jkFl = () => (S.flags||[]).filter(f=>f.kind==="todo"&&!f.doneAt&&daysTo(f.date)!==null).map(f=>({f, d:daysTo(f.date)})).sort((a,b)=>a.d-b.d);
+const jkPill = d => `<span class="pill ${d<=0?"crit":"warn"}">${d<0?`${-d}日すぎ`:d===0?"今日":`あと${d}日`}</span>`;
+const jkBar = () => { const m=jkMk().filter(x=>x.d<=0).length, f=jkFl().filter(jkHit).length; const row=(to,ic,t,sub,n,u)=>n?`<button type="button" class="hrow jk" data-ttgo="${to}"><span class="ic">${ic}</span><span class="tx">${t}<small>${sub}</small></span><b class="n">${n}<small>${u}</small></b><span class="go">見る ›</span></button>`:""; return row("#/mk","🌱","見込み客に連絡","連絡する日が来たもの・すぎたもの",m,"社")+row("#/flags","🚩","要チェックのやること","当日のもの・期限まで1週間以内・すぎたもの",f,"件"); };
+const jkSec = (id,t,rows,card) => rows.length?`<section class="sec" id="${id}"><div class="sec-h"><h2>${t} (${rows.length})</h2></div><div class="${card?"card":"list"}">${rows.join("")}</div></section>`:"";
+const jkMkRow = ({p,d}) => `<button class="row" type="button" data-go="#/m/${encodeURIComponent(p.id)}"><div class="body"><div class="t"><span class="nm">${esc(p.name)}</span>${jkPill(d)}</div><div class="s" style="color:var(--ink)">${esc(p.follow.note||"")}</div><div class="s">次の連絡日 ${esc(p.follow.next)} · ${esc(p.follow.staff||"")}</div></div><div class="n">›</div></button>`;
+// やることの操作（終わった／期限を入れる・変える）。会社・本人のページと、要チェックの一覧で共通
+const todoBtns = f => `<div class="btns" style="margin-top:8px"><button class="btn" type="button" data-tdone="${esc(f.id)}">✅ 終わった</button><button class="btn ghost" type="button" data-tdue="${esc(f.id)}">${f.date?"日を変える":"日を入れる"}</button></div>`;
+const todoWhen = f => { const d=daysTo(f.date); return todoKind(f)+" "+(d===null? `<span class="s" style="font-size:12.5px;color:var(--muted)">期限なし</span>` : `${jkPill(d)} <span style="font-size:12.5px;color:var(--muted)">${f.dtype==="on"?`この日に：${esc(f.date)}`:`この日までに：${esc(f.date)}`}</span>`); };
+// いつやってよいか：「この日までに」と日にちなし＝今すぐやってよい／「この日に」＝その日だけ
+const todoKind = f => { const on=f.dtype==="on"&&daysTo(f.date)!==null; if(!on) return `<span class="pill ok">今すぐやってよい</span>`; const d=daysTo(f.date); return `<span class="pill pre">${d===0?"今日だけ":d<0?"その日をすぎた":"その日だけ"}</span>`; };
+const flUi = { q:"", k:"all" };
+const flTo = f => `#/${f.type==="worker"?"w":"c"}/${encodeURIComponent(f.tid)}`;
+const flItem = f => `<div class="flag"><button type="button" class="flink" data-go="${flTo(f)}">${f.type==="worker"?"👤":"🏢"} ${esc(f.tname)}</button>${f.kind==="rel"?`<span class="frel">${esc((f.rel||"関係あり")+"："+(f.oname||""))}</span>`:""}${f.text?`<div class="ftxt">${esc(f.text)}</div>`:""}${f.kind==="todo"&&!f.doneAt?todoWhen(f)+todoBtns(f):""}<div class="fmeta">${f.doneAt?`終わった ${esc(f.doneBy||"")} ${esc(String(f.doneAt).slice(0,10))} <button class="del" type="button" data-tback="${esc(f.id)}">まだに戻す</button>`:`${esc(f.staff||"")} ${esc(String(f.createdAt||"").slice(0,10))}`}</div></div>`;
+function wireTodo(){
+  const send = async (b, fn, o, msg) => { const key=ttKeyOr(); if(!key) return; b.disabled=true; try{ const r=await call(fn, key, o); const up=l=>(l||[]).forEach(x=>{ if(x.id===o.id) Object.assign(x, r); }); up(S.flags); patchCache(k=>up(k.flags)); toast(msg); const y=window.scrollY; render(); window.scrollTo(0,y); }catch(err){ toast("保存に失敗: "+(err.message||err)); b.disabled=false; } };
+  document.querySelectorAll("[data-tdone]").forEach(b=>b.addEventListener("click", ()=>{ if(!b.dataset.sure){ b.dataset.sure="1"; b.textContent="もう一度押すと「終わった」にします"; return; } send(b, "flagDone", {id:b.dataset.tdone}, "終わったにしました（要チェックの一覧に残ります）"); }));
+  document.querySelectorAll("[data-tback]").forEach(b=>b.addEventListener("click", ()=>send(b, "flagDone", {id:b.dataset.tback, done:false}, "まだに戻しました")));
+  document.querySelectorAll("[data-tdue]").forEach(b=>b.addEventListener("click", ()=>{ const f=(S.flags||[]).find(x=>x.id===b.dataset.tdue); const box=b.closest(".btns"); if(!f||!box) return; const ed=document.createElement("div"); ed.className="logedit f"; ed.style.cssText="margin-top:8px;display:flex;flex-direction:column;gap:8px";
+    ed.innerHTML=`<select><option value="until">この日までに（1週間前からホームに出す）</option><option value="on" ${f.dtype==="on"&&f.date?"selected":""}>この日に（当日しかできないこと）</option></select><label>日にち（空にすると、ホームには出しません）<input type="date" value="${esc(toISO(f.date))}"></label><div class="btns"><button class="btn primary" type="button">保存</button><button class="btn ghost" type="button">やめる</button></div>`; box.hidden=true; box.after(ed);
+    const [sv,no]=ed.querySelectorAll("button"); no.addEventListener("click", ()=>{ ed.remove(); box.hidden=false; }); sv.addEventListener("click", ()=>{ const v=ed.querySelector("input").value.replace(/-/g,"/"); const dt=ed.querySelector("select").value; if(dt==="on"&&!v){ toast("「この日に」は、日にちを入れてください"); return; } send(sv, "flagDue", {id:f.id, date:v, dtype:dt}, v?"日にちを保存しました":"日にちを外しました"); }); }));
+}
+function viewFlagList(){
+  $("#title").innerHTML=`<span class="brand">重要情報・やること</span>要チェック`;
+  const FK=[["all","すべて"],["now","今すぐやってよい"],["on","その日だけ"],["memo","メモ・つながり"]];
+  $("#main").innerHTML=`<div class="banner info">会社・外国人のページに書いた「要チェック」の全部です。「この日までに」は1週間前から、「この日に」は当日から、終わったにするまでホームにも出ます。足す時は、会社か外国人のページの「要チェック」の「＋ 追加」から。</div>
+    <div class="search"><input id="flq" type="search" placeholder="会社名・人の名前・内容・担当者で検索" value="${esc(flUi.q)}" autocomplete="off"></div>
+    <div class="chips" id="flk">${FK.map(([k,l])=>`<button class="mkchip ${flUi.k===k?"on":""}" type="button" data-flk="${k}">${l}</button>`).join("")}</div>
+    <div class="cnt" id="flCnt"></div><div id="flBox"></div>`;
+  $("#flq").addEventListener("input", e=>{ flUi.q=e.target.value; flDraw(); });
+  document.querySelectorAll("[data-flk]").forEach(b=>b.addEventListener("click", ()=>{ flUi.k=b.dataset.flk; document.querySelectorAll("[data-flk]").forEach(x=>x.classList.toggle("on", x===b)); flDraw(); }));
+  flDraw();
+}
+function flDraw(){
+  const isOn=f=>f.dtype==="on"&&daysTo(f.date)!==null, co=f=>f.type==="worker"?((S.companies[(S.workers[f.tid]||{}).cid]||{}).name||""):"";
+  const all=(S.flags||[]).filter(f=>flUi.k==="all"||(flUi.k==="memo"?f.kind!=="todo":f.kind==="todo"&&(flUi.k==="on")===isOn(f))).filter(f=>!flUi.q.trim()||sHit(flUi.q, [f.tname,co(f),f.text,f.rel,f.oname,f.staff]));
+  const l=jkFl().filter(x=>all.includes(x.f)), at=(a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")), it=x=>flItem(x.f), now=l.filter(jkHit), later=l.filter(x=>!jkHit(x));
+  const none=all.filter(f=>f.kind==="todo"&&!f.doneAt&&daysTo(f.date)===null).sort(at), memo=all.filter(f=>f.kind!=="todo").sort(at), done=all.filter(f=>f.kind==="todo"&&f.doneAt).sort((a,b)=>String(b.doneAt).localeCompare(String(a.doneAt))).slice(0,20);
+  $("#flCnt").textContent=`終わっていないやること ${l.length+none.length}件・メモ・つながり ${memo.length}件`;
+  $("#flBox").innerHTML=(jkSec("jkNow","🔔 当日のもの・期限まで1週間以内・すぎたもの",now.map(it),1)+jkSec("jkSoon","これからのやること",later.map(it),1)+jkSec("jkNone","期限なしのやること",none.map(flItem),1)+jkSec("jkMemo","メモ・つながり",memo.map(flItem),1)+jkSec("jkDone","終わったもの（新しい20件まで）",done.map(flItem),1)) || `<div class="empty">${(S.flags||[]).length?"当てはまるものはありません":"要チェックはまだありません"}</div>`;
+  $("#flBox").querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click", ()=>go(b.dataset.go))); wireTodo();
+}
 // ---------- 見込み客（内定前の会社）：Linolaの表にまだ無い会社。受入企業数などの数には入れない。履歴と予定（TimeTree）は会社と同じように付く ----------
 const mkAll = () => Object.values(S.mikomi||{});
 const mkOpen = () => mkAll().filter(p=>!p.state).sort((a,b)=>String(a.name).localeCompare(String(b.name),"ja"));
@@ -1614,7 +1664,8 @@ function viewMikomiList(){
   const one=s=>String(s||"").split(" ").filter(Boolean).join(" ");
   $("#main").innerHTML=`
     <div class="banner info">まだ契約していない会社（内定前）の一覧です。訪問・電話・面談などの履歴を入れられます。受入企業数などの数には入れていません。契約して、Linolaの表に同じ名前の会社が出ると、自動でその会社につながり、履歴も引き継ぎます。</div>
-    <div class="search"><input id="mkq" type="search" placeholder="会社名・地域・担当者・メモで検索" value="${esc(mkUi.q)}" autocomplete="off"></div>
+    ${jkSec("jkNow","🔔 連絡する日が来たもの・すぎたもの",jkMk().filter(x=>x.d<=0).map(jkMkRow))}${jkSec("jkSoon","7日以内に連絡する",jkMk().filter(x=>x.d>0&&x.d<=7).map(jkMkRow))}
+    <div class="search" style="margin-top:12px"><input id="mkq" type="search" placeholder="会社名・地域・担当者・メモで検索" value="${esc(mkUi.q)}" autocomplete="off"></div>
     <div class="chips" id="mkSort">${MK_SORTS.map(([k,l])=>`<button class="mkchip ${mkUi.sort===k?"on":""}" type="button" data-mks="${k}">${l}</button>`).join("")}</div>
     <div class="cnt" id="mkCnt"></div>
     <div class="list" id="mkList"></div>
@@ -1643,7 +1694,7 @@ function viewMikomi(id){
     </div>
     ${tts.length?`<section class="sec" id="mkTtSec"><div class="sec-h"><h2>履歴がまだの予定 (${tts.length})</h2></div><div class="card">${tts.map(x=>`<div class="lrow"><span class="nm wrap"><span class="pill tt">${esc(x.mark)}</span> 予定の日：${esc(ttDay(x.date))}<br><span class="lk">下の対応履歴に、この日からあとの日付で${mkRule(x.mark)}を入れると消えます</span></span></div>`).join("")}</div></section>`:""}
     <section class="sec"><div class="sec-h"><h2>会社の情報</h2></div><div class="card">${salesKv(p)}${kv("担当者",p.contact)}${kv("連絡先",p.tel,true)}${kv("メモ",p.memo)}${kv("登録した人",[p.staff,String(p.at||"").slice(0,10)].filter(Boolean).join(" "))}</div></section>
-    ${logSection("company", l=>l.cid===id, p)}`;
+    ${logSection("company", l=>l.cid===id, p, 1)}`;
   wire(); wireLogs({type:"company", cid:id, cname:p.name, wid:"", wname:"", mk:1}, p);
   $("#mkEdit").addEventListener("click", ()=>viewMikomiForm(p));
   const ob=$("#mkOff"); if(ob) ob.addEventListener("click", async ()=>{ if(!confirm(`「${p.name}」を見送り（契約しなかった）にしますか？（一覧から外れます。あとで元に戻せます）`)) return; if(await mkCall("mikomiState", {id, state:"見送り"}, "見送りにしました")) go("#/mk"); });
@@ -1668,6 +1719,8 @@ function viewMikomiForm(p){
     <div class="grid2">${F("pref","都道府県")}${F("city","市区町村")}</div>
     <div class="grid2">${F("contact","担当者")}${F("tel","連絡先","tel")}</div>
     <label>メモ<textarea name="memo">${esc(p.memo)}</textarea></label>
+    <div class="grid2"><label>次いつ連絡するか<input name="next" type="date" value="${esc(toISO((p.follow||{}).next))}"></label><label>用件（空でもよい）<input name="nextNote" maxlength="200" placeholder="例：採用人数を聞く" value="${esc((p.follow||{}).note||"")}"></label></div>
+    <div class="cnt" style="margin:0">この日が来たら、ホームに出ます（連絡が済むまで残ります）。</div>
     <div class="btns"><button class="btn primary" type="submit">${isNew?"登録する":"保存する"}</button><button class="btn ghost" type="button" id="cancel">やめる</button></div>
   </form></div>`;
   $("#cancel").addEventListener("click", ()=>{ if(isNew) go("#/mk"); else render(); });
