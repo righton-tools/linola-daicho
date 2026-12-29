@@ -1330,7 +1330,7 @@ function updateNewsBadge(){
 }
 function newsBar(){ const u=S.ready?unreadNews().length:0; return u? `<button type="button" class="newsbar">📰 新着ニュース ${u}件<span class="go">タップして確認 ›</span></button>` : ""; }
 // ---------- 画面の自動入れ替え（新しい画面が出たら、開き直さなくても新しくなる。入力中は入れ替えない） ----------
-const BUILD = "20261229b";
+const BUILD = "20261229c";
 async function checkBuild(){
   try{
     if(document.hidden) return;
@@ -1614,7 +1614,7 @@ const flTo = f => `#/${f.type==="worker"?"w":"c"}/${encodeURIComponent(f.tid)}`;
 const flItem = f => `<div class="flag"><button type="button" class="flink" data-go="${flTo(f)}">${f.type==="worker"?"👤":"🏢"} ${esc(f.tname)}</button>${f.kind==="rel"?`<span class="frel">${esc((f.rel||"関係あり")+"："+(f.oname||""))}</span>`:""}${f.text?`<div class="ftxt">${esc(f.text)}</div>`:""}${f.kind==="todo"&&!f.doneAt?todoWhen(f)+todoBtns(f):f.kind==="fw"?`<span class="pill acc">対応中の件 ${lvDots(f.level)}</span> ${todoWhen(f)}<div class="btns" style="margin-top:8px"><button class="btn" type="button" data-go="${flTo(f)}">ページを開く（完了・日を変える）›</button></div>`:""}<div class="fmeta">${f.doneAt?`終わった ${esc(f.doneBy||"")} ${esc(String(f.doneAt).slice(0,10))} <button class="del" type="button" data-tback="${esc(f.id)}">まだに戻す</button>`:`${esc(f.staff||"")} ${esc(String(f.createdAt||"").slice(0,10))}`}</div></div>`;
 function wireTodo(){
   const send = async (b, fn, o, msg) => { const key=ttKeyOr(); if(!key) return; b.disabled=true; try{ const r=await call(fn, key, o); const up=l=>(l||[]).forEach(x=>{ if(x.id===o.id) Object.assign(x, r); }); up(S.flags); patchCache(k=>up(k.flags)); toast(msg); const y=window.scrollY; render(); window.scrollTo(0,y); }catch(err){ toast("保存に失敗: "+(err.message||err)); b.disabled=false; } };
-  document.querySelectorAll("[data-tdone]").forEach(b=>b.addEventListener("click", ()=>{ if(!b.dataset.sure){ b.dataset.sure="1"; b.textContent="もう一度押すと「終わった」にします"; return; } send(b, "flagDone", {id:b.dataset.tdone}, "終わったにしました（要チェックの一覧に残ります）"); }));
+  document.querySelectorAll("[data-tdone]").forEach(b=>b.addEventListener("click", ()=>{ if(!b.dataset.sure){ b.dataset.sure="1"; b.textContent="もう一度押すと「終わった」にします"; return; } send(b, "flagDone", {id:b.dataset.tdone}, "終わったにしました"); }));
   document.querySelectorAll("[data-tback]").forEach(b=>b.addEventListener("click", ()=>send(b, "flagDone", {id:b.dataset.tback, done:false}, "まだに戻しました")));
   document.querySelectorAll("[data-tdue]").forEach(b=>b.addEventListener("click", ()=>{ const f=(S.flags||[]).find(x=>x.id===b.dataset.tdue); const box=b.closest(".btns"); if(!f||!box) return; const ed=document.createElement("div"); ed.className="logedit f"; ed.style.cssText="margin-top:8px;display:flex;flex-direction:column;gap:8px";
     ed.innerHTML=`<select><option value="until">この日までに（1週間前からホームに出す）</option><option value="on" ${f.dtype==="on"&&f.date?"selected":""}>この日に（当日しかできないこと）</option></select><label>日にち（空にすると、ホームには出しません）<input type="date" value="${esc(toISO(f.date))}"></label><div class="btns"><button class="btn primary" type="button">保存</button><button class="btn ghost" type="button">やめる</button></div>`; box.hidden=true; box.after(ed);
@@ -1622,8 +1622,9 @@ function wireTodo(){
 }
 function viewFlagList(){
   $("#title").innerHTML=`<span class="brand">重要情報・やること</span>要チェック・対応`;
-  const FK=[["all","すべて"],["now","今すぐやってよい"],["on","その日だけ"],["fw","対応中の件"],["memo","メモ・つながり"]];
-  $("#main").innerHTML=`<div class="banner info">会社・外国人のページに書いた「要チェック」と「対応中の件」の全部です。「この日までに」と「次回対応日」は1週間前から、「この日に」は当日から、終わるまでホームにも出ます。足す時は、会社か外国人のページから。</div>
+  flUi.done=false;
+  const FK=[["all","すべて"],["now","今すぐやってよい"],["on","その日だけ"],["fw","対応中の件"]];
+  $("#main").innerHTML=`<div class="banner info">会社・外国人のページに書いた「やること」と「対応中の件」です。メモ・つながりは、それぞれのページで見られます。「この日までに」と「次回対応日」は1週間前から、「この日に」は当日から、終わるまでホームにも出ます。足す時は、会社か外国人のページから。</div>
     <div class="search"><input id="flq" type="search" placeholder="会社名・人の名前・内容・担当者で検索" value="${esc(flUi.q)}" autocomplete="off"></div>
     <div class="chips" id="flk">${FK.map(([k,l])=>`<button class="mkchip ${flUi.k===k?"on":""}" type="button" data-flk="${k}">${l}</button>`).join("")}</div>
     <div class="cnt" id="flCnt"></div><div id="flBox"></div>`;
@@ -1633,12 +1634,14 @@ function viewFlagList(){
 }
 function flDraw(){
   const isOn=f=>f.dtype==="on"&&daysTo(f.date)!==null, co=f=>f.type==="worker"?((S.companies[(S.workers[f.tid]||{}).cid]||{}).name||""):"";
-  const todo=f=>f.kind==="todo"||f.kind==="fw", src=(S.flags||[]).concat(fwAll());
-  const all=src.filter(f=>flUi.k==="all"||(flUi.k==="fw"?f.kind==="fw":flUi.k==="memo"?!todo(f):todo(f)&&(flUi.k==="on")===isOn(f))).filter(f=>!flUi.q.trim()||sHit(flUi.q, [f.tname,co(f),f.text,f.rel,f.oname,f.staff]));
-  const l=all.filter(f=>todo(f)&&!f.doneAt&&daysTo(f.date)!==null).map(f=>({f, d:daysTo(f.date)})).sort((a,b)=>a.d-b.d), at=(a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")), it=x=>flItem(x.f), now=l.filter(jkHit), later=l.filter(x=>!jkHit(x));
-  const none=all.filter(f=>todo(f)&&!f.doneAt&&daysTo(f.date)===null).sort(at), memo=all.filter(f=>!todo(f)).sort(at), done=all.filter(f=>f.kind==="todo"&&f.doneAt).sort((a,b)=>String(b.doneAt).localeCompare(String(a.doneAt))).slice(0,20);
-  $("#flCnt").textContent=`終わっていないもの ${l.length+none.length}件・メモ・つながり ${memo.length}件`;
-  $("#flBox").innerHTML=(jkSec("jkNow","🔔 当日のもの・期限まで1週間以内・すぎたもの",now.map(it),1)+jkSec("jkSoon","これからのもの",later.map(it),1)+jkSec("jkNone","期限なし",none.map(flItem),1)+jkSec("jkMemo","メモ・つながり",memo.map(flItem),1)+jkSec("jkDone","終わったもの（新しい20件まで）",done.map(flItem),1)) || `<div class="empty">${src.length?"当てはまるものはありません":"要チェック・対応中の件はまだありません"}</div>`;
+  const todo=f=>f.kind==="todo"||f.kind==="fw", src=(S.flags||[]).concat(fwAll()).filter(todo);
+  const all=src.filter(f=>flUi.k==="all"||(flUi.k==="fw"?f.kind==="fw":(flUi.k==="on")===isOn(f))).filter(f=>!flUi.q.trim()||sHit(flUi.q, [f.tname,co(f),f.text,f.rel,f.oname,f.staff]));
+  const l=all.filter(f=>!f.doneAt&&daysTo(f.date)!==null).map(f=>({f, d:daysTo(f.date)})).sort((a,b)=>a.d-b.d), at=(a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")), it=x=>flItem(x.f), now=l.filter(jkHit), later=l.filter(x=>!jkHit(x));
+  const none=all.filter(f=>!f.doneAt&&daysTo(f.date)===null).sort(at), done=all.filter(f=>f.kind==="todo"&&f.doneAt).sort((a,b)=>String(b.doneAt).localeCompare(String(a.doneAt))).slice(0,20);
+  $("#flCnt").textContent=`終わっていないもの ${l.length+none.length}件`;
+  // 終わったものは出さない（押しまちがいを戻す時だけ、下のボタンで開く）
+  $("#flBox").innerHTML=((jkSec("jkNow","🔔 当日のもの・期限まで1週間以内・すぎたもの",now.map(it),1)+jkSec("jkSoon","これからのもの",later.map(it),1)+jkSec("jkNone","期限なし",none.map(flItem),1)) || `<div class="empty">${src.some(f=>!f.doneAt)?"当てはまるものはありません":"✓ 終わっていないものはありません"}</div>`)+(!done.length?"":flUi.done?jkSec("jkDone","終わったもの（新しい20件まで）",done.map(flItem),1):`<button class="btn ghost" id="flDone" type="button" style="margin-top:14px">終わったものを見る（まだに戻す時）</button>`);
+  const db=$("#flDone"); if(db) db.addEventListener("click", ()=>{ flUi.done=true; flDraw(); });
   $("#flBox").querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click", ()=>go(b.dataset.go))); wireTodo();
 }
 // ---------- 見込み客（内定前の会社）：Linolaの表にまだ無い会社。受入企業数などの数には入れない。履歴と予定（TimeTree）は会社と同じように付く ----------
